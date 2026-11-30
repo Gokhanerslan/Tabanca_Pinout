@@ -1852,6 +1852,17 @@ const card = (title, W, H, inner) =>
 const range = (a, b) => Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => a + i);
 const maxPinNo = pins => Math.max(0, ...pins.map(p => parseInt(p.pin)).filter(n => !isNaN(n)));
 
+/* Soketin yanındaki yazıya kablo rengini ekler: ● Kahverengi / ●● Kırmızı | Beyaz / No: 12 */
+function wireTspans(p, showWire, size) {
+  if (!p || !showWire || !isPinUsed(p)) return "";
+  const dot = c => `<tspan fill="${colorObj(c).hex || "#94A3B8"}" stroke="#94A3B8" stroke-width=".6">●</tspan>`;
+  const t = txt => `<tspan font-size="${size}" font-weight="700" fill="#E2E8F0"> ${esc(txt)}</tspan>`;
+  if (p.wireType === "numbered") return `<tspan fill="#111827" stroke="#FBBF24" stroke-width="1">●</tspan>` + t("No: " + (p.wireNo || "?"));
+  if (p.wireType === "dual") return dot(p.color) + dot(p.color2) + t(p.color + " | " + p.color2);
+  if (p.color === "Boş") return "";
+  return dot(p.color) + t(p.color);
+}
+
 /* type: CONNECTORS anahtarı, view: rear | front | both */
 /* Köprü (jumper): iki uç arasında köprü renginde kavisli kablo */
 let svgPos = null;
@@ -1864,8 +1875,15 @@ function bridgeSVG(list) {
     const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy) || 1;
     let nx = -dy / len, ny = dx / len;
     if (ny > 0 || (ny === 0 && nx > 0)) { nx = -nx; ny = -ny; }   // yukarı / dışarı doğru kavis
-    const bend = Math.max(24, len * 0.28), qx = mx + nx * bend, qy = my + ny * bend;
-    const d = `M ${A.x} ${A.y} Q ${qx} ${qy} ${B.x} ${B.y}`;
+    let bend = Math.max(24, len * 0.28), vpath = "";
+    const mid = svgPos.__mid;
+    if (mid !== undefined && Math.abs(dx) < Math.abs(dy) * 0.3) {
+      // dikey klemenste aynı sütundaki köprü: yazıların üstünden değil, vidaların dış kenarından geçsin
+      const out = (A.x + B.x) / 2 >= mid ? 1 : -1, k = 42;
+      vpath = `M ${A.x} ${A.y} C ${A.x + out * k} ${A.y} ${B.x + out * k} ${B.y} ${B.x} ${B.y}`;
+    } else if (svgPos.__flat && Math.abs(dy) < Math.abs(dx) * 0.3) bend = Math.min(bend, 40);
+    const qx = mx + nx * bend, qy = my + ny * bend;
+    const d = vpath || `M ${A.x} ${A.y} Q ${qx} ${qy} ${B.x} ${B.y}`;
     return `<g pointer-events="none"><title>Köprü: ${esc(keyLabel(br.a))} ↔ ${esc(keyLabel(br.b))} (${esc(br.color)})</title>
       <path d="${d}" fill="none" stroke="#0F172A" stroke-width="9" stroke-linecap="round" opacity=".8"/>
       <path d="${d}" fill="none" stroke="${hex}" stroke-width="5.5" stroke-linecap="round"/>
@@ -1889,9 +1907,10 @@ function connectorSVG(type, pins, shell, view, selKey, showWire, bi, bridges) {
       const [d1, d2] = wrap2(p.desc, 28), sel = k === selKey;
       const line = `<line x1="${cx}" y1="${up ? cy - 17 : cy + 17}" x2="${cx}" y2="${up ? y + 2 : y - 4}" stroke="${k === selKey ? "#FBBF24" : "#64748B"}" stroke-width="1.3" stroke-dasharray="${up ? "0" : "0"}"/>`;
       return `<g class="pin-g" data-svgpin="${esc(k)}">${line}<text x="${x}" y="${y}" transform="rotate(${ang} ${x} ${y})">
-        <tspan class="lbl" font-size="12.5" font-weight="700" fill="${sel ? "#FBBF24" : "#F1F5F9"}">${esc(trunc(p.sig, 24))}</tspan>
+        <tspan class="lbl" font-size="12.5" font-weight="700" fill="${sel ? "#FBBF24" : "#F1F5F9"}">${esc(trunc(p.sig, 24))}</tspan>${wireTspans(p, showWire, 10.5) ? `<tspan font-size="11"> ${wireTspans(p, showWire, 10.5)}</tspan>` : ""}
         ${d1 ? `<tspan class="lbl2" x="${x}" dy="12" font-size="10.5" fill="#94A3B8">${esc(d1)}</tspan>` : ""}
-        ${d2 ? `<tspan class="lbl2" x="${x}" dy="11" font-size="10.5" fill="#94A3B8">${esc(d2)}</tspan>` : ""}</text></g>`;
+        ${d2 ? `<tspan class="lbl2" x="${x}" dy="11" font-size="10.5" fill="#94A3B8">${esc(d2)}</tspan>` : ""}
+</text></g>`;
     };
     const one = v => {
       const t = range(1, top), b = range(top + 1, N);
@@ -1951,6 +1970,7 @@ function blocksV(blocks, pins, shell, selKey, showWire) {
   const colX = i => frameX + pad + i * (cw + gap);
   const frameW = pad * 2 + n * cw + (n - 1) * gap, frameH = pad * 2 + maxT * ch;
   const W = frameX + frameW + lw, H = frameY + frameH + 20;
+  if (svgPos) svgPos.__mid = frameX + frameW / 2;
   let s = `<rect x="${frameX}" y="${frameY}" width="${frameW}" height="${frameH}" rx="8" fill="#E2E8F0" stroke="#475569" stroke-width="3"/>`;
   blocks.forEach((b, i) => {
     const x0 = colX(i), leftSide = n > 1 && i === 0, rightSide = i === n - 1;
@@ -1964,7 +1984,8 @@ function blocksV(blocks, pins, shell, selKey, showWire) {
       if (p && (leftSide || rightSide)) {
         const tx = leftSide ? frameX - 14 : frameX + frameW + 14, anc = leftSide ? "end" : "start";
         const [d1, d2] = wrap2(p.desc, 38);
-        s += `<text class="lbl" x="${tx}" y="${y + 14}" text-anchor="${anc}" font-size="14" font-weight="700" fill="#F1F5F9">${esc(trunc(p.sig, 26))}</text>`;
+        const wt = wireTspans(p, showWire, 11.5);
+        s += `<text class="lbl" x="${tx}" y="${y + 14}" text-anchor="${anc}" font-size="14" font-weight="700" fill="#F1F5F9">${esc(trunc(p.sig, 26))}${wt ? `<tspan font-size="12">  </tspan><tspan font-size="12">${wt}</tspan>` : ""}</text>`;
         if (d1) s += `<text class="lbl2" x="${tx}" y="${y + 29}" text-anchor="${anc}" font-size="11" fill="#94A3B8">${esc(d1)}</text>`;
         if (d2) s += `<text class="lbl2" x="${tx}" y="${y + 42}" text-anchor="${anc}" font-size="11" fill="#94A3B8">${esc(d2)}</text>`;
       }
@@ -1977,6 +1998,7 @@ function blocksV(blocks, pins, shell, selKey, showWire) {
 function blocksH(blocks, pins, shell, selKey, showWire) {
   const tw = 40, numH = 26, bodyH = 58, lab = 215, maxT = Math.max(...blocks.map(b => b.terminals.length));
   const x0 = 70, W = x0 + maxT * tw + 200, rowH = 34 + numH + bodyH + lab, H = 10 + blocks.length * rowH;
+  if (svgPos) svgPos.__flat = true;
   let s = "";
   blocks.forEach((b, i) => {
     const y0 = 10 + i * rowH, ny = y0 + 34, by = ny + numH + 4, n = b.terminals.length, bw = n * tw;
@@ -1996,7 +2018,7 @@ function blocksH(blocks, pins, shell, selKey, showWire) {
       if (p) {
         const ty = by + bodyH + 14;
         const tx = cx - 4, [d1] = wrap2(p.desc, 30);
-        s += `<text x="${tx}" y="${ty}" transform="rotate(55 ${tx} ${ty})"><tspan class="lbl" font-size="12.5" font-weight="700" fill="${sel ? "#FBBF24" : "#F1F5F9"}">${esc(trunc(p.sig, 22))}</tspan>${d1 ? `<tspan class="lbl2" x="${tx}" dy="12" font-size="10" fill="#94A3B8">${esc(d1)}</tspan>` : ""}</text>`;
+        s += `<text x="${tx}" y="${ty}" transform="rotate(55 ${tx} ${ty})"><tspan class="lbl" font-size="12.5" font-weight="700" fill="${sel ? "#FBBF24" : "#F1F5F9"}">${esc(trunc(p.sig, 22))}</tspan>${wireTspans(p, showWire, 10) ? `<tspan font-size="10.5"> ${wireTspans(p, showWire, 10)}</tspan>` : ""}${d1 ? `<tspan class="lbl2" x="${tx}" dy="12" font-size="10" fill="#94A3B8">${esc(d1)}</tspan>` : ""}</text>`;
       }
       s += `</g>` + pinSVG(cx, by + bodyH / 2, "", p, false, showWire, key, 11);
     });
