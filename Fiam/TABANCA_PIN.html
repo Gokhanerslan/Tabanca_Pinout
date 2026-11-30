@@ -639,7 +639,8 @@ function normalize(raw) {
       brand: m.brand || "", gunCode: m.gunCode || "", note: m.note || "", critical: !!m.critical, done: !!m.done,
       shellColor: /^#[0-9a-f]{6}$/i.test(m.shellColor || "") ? m.shellColor : DEFAULT_SHELL, image: m.image || "",
       bridges: normBridges(m.bridges),
-      pins: Array.isArray(m.pins) ? m.pins.map(normPin) : []
+      pins: Array.isArray(m.pins) ? m.pins.map(normPin) : [],
+      ...(parseInt(m.gunNo) > 1 ? { gunNo: parseInt(m.gunNo) } : {})
     }));
   }
   // makinede kullanılıp şablonda olmayan markaları ekle
@@ -1372,7 +1373,7 @@ function updateStatus() {
 
   const m = getMachine(ui.machineId);
   const upd = db.updatedAt ? new Date(db.updatedAt) : null;
-  $("statusLine").textContent = `🏭 ${db.machines.length} makine · 🏷️ ${brands().length} marka` +
+  $("statusLine").textContent = `🏭 ${machineCount()} makine · 🏷️ ${brands().length} marka` +
     (upd && !isNaN(upd) ? ` · 🕒 Son güncelleme: ${upd.toLocaleDateString("tr-TR")} ${upd.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}` : "") +
     (MODE === "file" && serverOnline && dirHandle ? ` · 📁 ${dirHandle.name}` : "");
   // Ayarlar → Kayıt klasörü
@@ -1393,7 +1394,7 @@ function updateStatus() {
                     : `Çalışma şekli: <b>YEREL DOSYA</b> · Klasör: <b>${serverOnline ? "BAĞLI (" + esc(dirHandle?.name) + ")" : "BAĞLI DEĞİL"}</b><br>`)
       : `Çalışma şekli: <b>SUNUCU (PHP)</b> · Sunucu: <b>${serverOnline ? "BAĞLI" : "ULAŞILAMIYOR"}</b><br>`) +
     `Veri sürümü: <b>${db._rev}</b>${db.updatedAt ? " · Son kayıt: <b>" + esc(new Date(db.updatedAt).toLocaleString("tr-TR")) + "</b>" : ""}<br>` +
-    `Toplam: <b>${db.machines.length}</b> makine, <b>${brands().length}</b> marka şablonu` +
+    `Toplam: <b>${machineCount()}</b> makine, <b>${brands().length}</b> marka şablonu` +
     (dataSource ? `<br>👁️ Şu an gösterilen veri: <b>${esc(serverOnline ? (MODE === "file" ? "klasördeki dosya" : "sunucu") : dataSource)}</b>` +
       (!serverOnline && dataSource === "tarayıcı hafızası" ? ` <span style="color:#FCD34D">(sadece bu bilgisayarda ve bu tarayıcıda var)</span>` : "") : "");
   const nextP = lastPeriodic ? new Date(Date.parse(lastPeriodic) + PERIOD_DAYS * 864e5) : null;
@@ -1427,7 +1428,7 @@ function renderHome() {
   db.machines.forEach(m => st[pinStats(m).state]++);
   const regions = new Set(db.machines.map(regionOf));
   $("homeStats").innerHTML = [
-    ["🏭", "Makine", db.machines.length, "machines", "", ""],
+    ["🏭", "Makine", machineCount(), "machines", "", ""],
     ["📍", "Bölge", regions.size, "machines", "", ""],
     ["🏷️", "Marka", brands().length, "brands", "", ""],
     ["✅", "Bağlantısı tamam", st.done, "machines", "done", "ok"],
@@ -1446,7 +1447,7 @@ function renderHomeSearch() {
   const hits = db.machines.filter(m => `${m.region} ${m.code} ${m.name} ${m.brand} ${m.gunCode}`.toLocaleLowerCase("tr").includes(q)).slice(0, 20);
   $("homeResults").innerHTML = hits.length ? hits.map(m =>
     `<div class="result" data-openpins="${m.id}">
-      <span class="m-code">${esc(m.code || "—")}</span><b style="font-size:16px">${esc(m.name)}</b>
+      <span class="m-code">${esc(m.code || "—")}</span><b style="font-size:16px">${esc(m.name)}</b>${gunTag(m)}
       <span class="muted" style="color:#CBD5E1">📍 ${esc(regionOf(m))} · 🏷️ ${esc(m.brand)}</span>
       <span style="flex:1"></span><button class="btn-primary btn-sm" data-openpins="${m.id}">🔌 Bağlantıyı gör</button>
     </div>`).join("") : `<div class="result" style="cursor:default">😕 Bulunamadı. Başka bir şey yazmayı dene.</div>`;
@@ -1543,7 +1544,7 @@ function renderAssign() {
   ms.disabled = !rs.value || !list.length;
   ms.innerHTML = !rs.value ? `<option value="">🏭 Önce yukarıdan bölge seç</option>`
     : !list.length ? `<option value="">Bu bölgede tabancası olmayan makine yok</option>`
-    : `<option value="">🏭 Makine seç (${list.length})</option>` + list.map(m => `<option value="${m.id}">${m.brand ? "✅" : "🔫"} ${esc(m.code)} — ${esc(m.name)}${m.brand ? ` (${esc(m.brand)}${m.gunCode ? " · " + esc(m.gunCode) : ""})` : ""}</option>`).join("");
+    : `<option value="">🏭 Makine seç (${list.length})</option>` + list.map(m => `<option value="${m.id}">${m.brand ? "✅" : "🔫"} ${esc(m.code)} — ${esc(m.name)}${esc(gunTagTxt(m))}${m.brand ? ` (${esc(m.brand)}${m.gunCode ? " · " + esc(m.gunCode) : ""})` : ""}</option>`).join("");
   if (prevM && list.some(m => m.id === prevM)) ms.value = prevM;
   const agB = $("agBrand"), prevB = agB.value;
   agB.innerHTML = `<option value="">🏷️ Marka seç</option>` + brandOptions(null);
@@ -1565,6 +1566,39 @@ function addMachine() {
   changed(); render(); toast(`✅ ${code} eklendi. Tabancayı sağdaki kutudan atayabilirsin.`); $("nmName").focus();
 }
 
+const machineCount = () => db.machines.filter(m => !(m.gunNo > 1)).length;
+/* Bir makinede birden fazla tabanca: her ek tabanca aynı kod/ad ile ayrı bir kayıttır (gunNo 2, 3, ...) */
+const sameMachine = (a, b) => String(a.code).toLocaleUpperCase("tr") === String(b.code).toLocaleUpperCase("tr") && a.name === b.name;
+function gunsOf(m) { return db.machines.filter(x => sameMachine(x, m)).sort((a, b) => (a.gunNo || 1) - (b.gunNo || 1)); }
+function gunTag(m) { return gunsOf(m).length > 1 ? ` <span class="pill b-amber" style="padding:1px 8px;font-size:11px">🔫 ${m.gunNo || 1}. tabanca</span>` : ""; }
+function gunTagTxt(m) { return gunsOf(m).length > 1 ? ` [${m.gunNo || 1}. tabanca]` : ""; }
+function makeExtraGun(m) {
+  const no = Math.max(...gunsOf(m).map(x => x.gunNo || 1)) + 1;
+  const n = { id: uid(), region: m.region, code: m.code, name: m.name, brand: "", gunCode: "", note: "", critical: m.critical, done: false,
+              shellColor: DEFAULT_SHELL, image: "", bridges: [], pins: [], gunNo: no };
+  db.machines.splice(db.machines.indexOf(m) + 1, 0, n);
+  return n;
+}
+function addExtraGun(id) {
+  const m = getMachine(id); if (!m) return;
+  const n = makeExtraGun(m);
+  ui.machineId = n.id; ui.selPin = null; saveUI(); changed(); openPage("pins");
+  toast(`➕ ${m.code} makinesine ${n.gunNo}. tabanca eklendi. Şimdi markasını seç.`);
+}
+function removeExtraGun(id) {
+  const m = getMachine(id); if (!m || !(m.gunNo > 1)) return;
+  if (!confirm(`${m.code} makinesinin ${m.gunNo}. tabanca kaydı silinsin mi?${m.brand ? "\nBu tabancanın bağlantı bilgileri de silinir." : ""}\n\nDiğer tabancalara dokunulmaz.`)) return;
+  const first = gunsOf(m).find(x => x.id !== m.id);
+  db.machines.splice(db.machines.indexOf(m), 1);
+  ui.machineId = first ? first.id : null; saveUI(); changed(); render(); toast("🗑️ Ek tabanca kaydı silindi.");
+}
+function gunsBar(m) {   // makinede birden fazla tabanca varsa aralarında geçiş
+  const g = gunsOf(m);
+  return `<div class="row" style="margin:8px 0;gap:6px;align-items:center">${g.length > 1 ? `<span class="muted">Bu makinede ${g.length} tabanca var:</span>` +
+    g.map(x => `<button class="btn-sm${x.id === m.id ? " btn-primary" : ""}" data-openpins="${x.id}">🔫 ${x.gunNo || 1}. ${esc(x.brand || "tabanca yok")}${x.gunCode ? " · " + esc(x.gunCode) : ""}</button>`).join("") : ""}
+    ${EDIT ? `<button class="btn-sm" onclick="addExtraGun('${m.id}')">➕ Bu makineye bir tabanca daha ekle</button>` : ""}</div>`;
+}
+
 /* Tabanca kodu: TQ-[MARKA]-[NO]  ör. TQ-DES-01, TQ-FIA-02, TQ-DOG-03, TQ-SEH-01, TQ-KIL-01 */
 function gunPrefix(brand) {
   const tr = { "Ç": "C", "Ğ": "G", "İ": "I", "I": "I", "Ö": "O", "Ş": "S", "Ü": "U" };
@@ -1579,10 +1613,11 @@ function nextGunCode(brand, exceptId) {
 }
 
 function assignGun(machineId, brandSel, gunInput) {
-  const m = getMachine(machineId || $("agMachine").value);
+  let m = getMachine(machineId || $("agMachine").value);
   const brand = (brandSel || $("agBrand")).value, gun = (gunInput || $("agGun")).value.trim();
   if (!m) { alert("Önce listeden bir makine seç."); return; }
   if (!brand) { alert("Tabancanın markasını seç."); return; }
+  if (m.brand && confirm(`${m.code} makinesinde zaten ${m.brand}${m.gunCode ? " (" + m.gunCode + ")" : ""} tabancası var.\n\nTAMAM → Bu makineye bir tabanca DAHA ekle (mevcut tabanca kalır)\nİPTAL → Mevcut tabancayı değiştir`)) m = makeExtraGun(m);
   if (m.brand && m.brand !== brand && pinStats(m).filled > 0 &&
       !confirm(`${m.code} makinesinde ${m.brand} tabancası var ve bağlantıları girilmiş.\n${brand} atanırsa bu bağlantılar silinir. Devam edilsin mi?`)) return;
   if (m.brand !== brand || !m.pins.length) { m.pins = freshPins(brand); m.bridges = normBridges(db.brandInfo[brand]?.bridges); m.done = false; }
@@ -1605,6 +1640,7 @@ function setMachineField(id, field, value) {
                 (hasData ? " (girilen kablo/adres bilgileri silinir!)" : "") + `\nİPTAL → Sadece marka adını değiştir, pinlere dokunma`;
     if (confirm(msg)) { m.pins = freshPins(value); m.bridges = normBridges(db.brandInfo[value]?.bridges); }
   }
+  if (["code", "name", "region"].includes(field)) gunsOf(m).forEach(g => g[field] = value);   // aynı makinenin diğer tabancaları da
   m[field] = value;
   changed();
   if (field === "region" || field === "brand") render();
@@ -2029,7 +2065,7 @@ function imgTargetName(target) {
 function renderPins() {
   const sel = $("pinMachineSelect");
   const om = orderedMachines(), withGun = om.filter(m => m.brand), noGun = om.filter(m => !m.brand);
-  const opt = m => `<option value="${m.id}" ${m.id === ui.machineId ? "selected" : ""}>[${esc(regionOf(m))}] ${esc(m.code)} — ${esc(m.name)}${m.brand ? " (" + esc(m.brand) + (m.gunCode ? " · " + esc(m.gunCode) : "") + ")" : ""}</option>`;
+  const opt = m => `<option value="${m.id}" ${m.id === ui.machineId ? "selected" : ""}>[${esc(regionOf(m))}] ${esc(m.code)} — ${esc(m.name)}${esc(gunTagTxt(m))}${m.brand ? " (" + esc(m.brand) + (m.gunCode ? " · " + esc(m.gunCode) : "") + ")" : ""}</option>`;
   sel.innerHTML = om.length
     ? (withGun.length ? `<optgroup label="🔫 Tabancası atanmış (${withGun.length})">${withGun.map(opt).join("")}</optgroup>` : "") +
       (noGun.length ? `<optgroup label="Tabanca yok (${noGun.length})">${noGun.map(opt).join("")}</optgroup>` : "")
@@ -2042,23 +2078,26 @@ function renderPins() {
   if (!m.brand) {
     $("pinsContent").innerHTML = `<div class="panel">
       <div class="m-head-main"><span class="m-code big">${esc(m.code || "—")}</span>
-        <div><div class="m-name big">${esc(m.name)}</div><div class="muted" style="font-size:14px">📍 ${esc(regionOf(m))}</div></div></div>
-      <div class="empty" style="font-size:17px">🔫 Bu makineye henüz tabanca atanmamış.</div>
+        <div><div class="m-name big">${esc(m.name)}${gunTag(m)}</div><div class="muted" style="font-size:14px">📍 ${esc(regionOf(m))}</div></div></div>
+      ${gunsOf(m).length > 1 ? gunsBar(m) : ""}
+      <div class="empty" style="font-size:17px">🔫 Bu ${m.gunNo > 1 ? m.gunNo + ". tabanca için henüz marka seçilmemiş" : "makineye henüz tabanca atanmamış"}.</div>
       ${EDIT ? `<div class="row" style="justify-content:center">
           <select id="pgBrand"><option value="">🏷️ Marka seç</option>${brandOptions(null)}</select>
           <input type="text" id="pgGun" placeholder="Tabanca kodu" style="width:150px">
-          <button class="btn-primary" onclick="assignGun('${m.id}', $('pgBrand'), $('pgGun'))">🔫 Tabanca ata</button></div>`
+          <button class="btn-primary" onclick="assignGun('${m.id}', $('pgBrand'), $('pgGun'))">🔫 Tabanca ata</button>
+          ${m.gunNo > 1 ? `<button class="btn-sm" onclick="removeExtraGun('${m.id}')">🗑️ Bu ek tabanca kaydını sil</button>` : ""}</div>`
         : `<div class="muted" style="text-align:center">Tabanca atamak için sağ üstten <b>🔒 Düzenle</b>'ye bas.</div>`}
     </div>`;
     return;
   }
-  $("printHeader").innerHTML = `<h2>${esc(m.code)} — ${esc(m.name)}</h2><p>Bölge: ${esc(regionOf(m))} · Marka: ${esc(m.brand)} · Tabanca: ${esc(m.gunCode || "-")} · Soket: ${esc(CONNECTORS[type])}</p>`;
+  $("printHeader").innerHTML = `<h2>${esc(m.code)} — ${esc(m.name)}${esc(gunTagTxt(m))}</h2><p>Bölge: ${esc(regionOf(m))} · Marka: ${esc(m.brand)} · Tabanca: ${esc(m.gunCode || "-")} · Soket: ${esc(CONNECTORS[type])}</p>`;
   if (!EDIT) return renderPinsView(m);
   $("pinsContent").innerHTML = `
     <div class="panel no-print">
       <div class="panel-title"><span>✏️ Makine bilgisi</span>
         ${m.done ? `<button class="btn-sm" data-done="${m.id}" data-val="0" title="Tamam işaretini kaldır">✅ Bağlantı tamam — ↩️ geri al</button>`
                  : `<button class="btn-add" data-done="${m.id}" data-val="1">✅ Bağlantı tamam olarak işaretle</button>`}</div>
+      ${gunsBar(m)}
       <div class="row">
         <label class="muted">Bölge<br><input data-mid="${m.id}" data-mf="region" list="regionList" value="${esc(m.region)}" style="width:150px"></label>
         <label class="muted">Makine Kodu<br><input data-mid="${m.id}" data-mf="code" value="${esc(m.code)}" style="width:130px"></label>
@@ -2254,7 +2293,7 @@ function renderBrands() {
       <div class="panel-title">🏭 ${esc(b)} kullanan makineler (${machines.length})</div>
       ${machines.length ? machines.map(m => `<div class="row" style="padding:5px 0;border-bottom:1px solid var(--border);">
         <button class="btn-primary btn-sm" data-openpins="${m.id}">🔌 Bağlantı</button>
-        <b>${esc(m.code)}</b> ${esc(m.name)} <span class="muted">${esc(regionOf(m))} ${m.gunCode ? "· " + esc(m.gunCode) : ""}</span></div>`).join("")
+        <b>${esc(m.code)}</b> ${esc(m.name)}${esc(gunTagTxt(m))} <span class="muted">${esc(regionOf(m))} ${m.gunCode ? "· " + esc(m.gunCode) : ""}</span></div>`).join("")
         : `<div class="muted">Bu markaya ait makine yok.</div>`}
     </div>`;
 }
@@ -2416,7 +2455,7 @@ function machineListTable(list) {
       const s = pinStats(m);
       return `<tr data-openpins="${m.id}" style="cursor:pointer">
         <td class="muted">${i + 1}</td><td>${esc(regionOf(m))}</td><td><span class="m-code" style="white-space:nowrap">${esc(m.code || "—")}</span></td>
-        <td><b>${esc(m.name)}</b>${m.critical ? ` <span class="pill b-red" style="padding:1px 8px;font-size:11px">⚠️ Kritik</span>` : ""}${m.note ? `<div class="muted">📝 ${esc(trunc(m.note, 70))}</div>` : ""}</td>
+        <td><b>${esc(m.name)}</b>${gunTag(m)}${m.critical ? ` <span class="pill b-red" style="padding:1px 8px;font-size:11px">⚠️ Kritik</span>` : ""}${m.note ? `<div class="muted">📝 ${esc(trunc(m.note, 70))}</div>` : ""}</td>
         <td>${esc(m.brand || "—")}</td><td>${esc(m.gunCode || "—")}</td><td class="muted" style="font-size:12.5px">${m.brand ? esc(CONNECTORS[connectorOf(m.brand)]) : "—"}</td>
         <td><span class="pill ${stateCls(s)}" style="font-size:12px">${stateText(s)}</span></td>
         <td class="no-print"><button class="btn-primary btn-sm" style="white-space:nowrap" data-openpins="${m.id}">🔌 Aç</button></td>
@@ -2476,7 +2515,7 @@ async function importMachinesFile(e) {
   if (!plan.length) { alert("Dosyada makine bulunamadı."); return; }
   if (!confirm(`${plan.length} makine okundu.\n\n➕ ${add} yeni makine eklenecek\n🔄 ${upd} makinenin adı / bölgesi / açıklaması güncellenecek\n\nTabanca ve bağlantı bilgileri değişmez. Devam edilsin mi?`)) return;
   plan.forEach(x => {
-    if (x.ex) Object.assign(x.ex, { name: x.name, region: x.region || x.ex.region, note: x.note || x.ex.note, critical: x.critical ?? x.ex.critical });
+    if (x.ex) gunsOf(x.ex).forEach(g => Object.assign(g, { name: x.name, region: x.region || g.region, note: g === x.ex ? (x.note || g.note) : g.note, critical: x.critical ?? g.critical }));
     else db.machines.push({ id: uid(), region: x.region, code: x.code, name: x.name, brand: "", gunCode: "", note: x.note, critical: !!x.critical,
                             shellColor: DEFAULT_SHELL, image: "", pins: [] });
   });
@@ -2492,7 +2531,7 @@ function machineCard(m) {
   const s = pinStats(m);
   return `<div class="m-card" data-openpins="${m.id}">
     <div class="m-top"><span class="m-code">${esc(m.code || "—")}</span><span class="chip">${m.brand ? esc(m.brand) : "🔫 Tabanca yok"}</span></div>
-    <div class="m-name">${esc(m.name)}${m.critical ? ` <span class="pill b-red" style="padding:1px 8px;font-size:11px">⚠️ Kritik</span>` : ""}</div>
+    <div class="m-name">${esc(m.name)}${gunTag(m)}${m.critical ? ` <span class="pill b-red" style="padding:1px 8px;font-size:11px">⚠️ Kritik</span>` : ""}</div>
     <div class="m-meta">🔫 Tabanca: ${esc(m.gunCode || "—")}</div>
     <div><span class="pill ${stateCls(s)}">${stateText(s)}</span></div>
     <button class="btn-primary" data-openpins="${m.id}">🔌 Bağlantıyı gör</button>
@@ -2543,10 +2582,11 @@ function renderPinsView(m) {
     <div class="panel">
       <div class="m-head-main">
         <span class="m-code big">${esc(m.code || "—")}</span>
-        <div style="flex:1 1 240px"><div class="m-name big">${esc(m.name)}</div>
+        <div style="flex:1 1 240px"><div class="m-name big">${esc(m.name)}${gunTag(m)}</div>
           <div class="muted" style="font-size:14px">📍 ${esc(regionOf(m))} · 🏷️ ${esc(m.brand)} · 🔫 ${esc(m.gunCode || "—")}</div></div>
         <span class="pill ${stateCls(s)}" style="font-size:14px">${stateText(s)}</span>
       </div>
+      ${gunsOf(m).length > 1 ? gunsBar(m) : ""}
       ${m.note ? `<div class="hint" style="text-align:left">📝 ${esc(m.note)}</div>` : ""}
       <div class="row no-print">
         <button onclick="printPins()">🖨️ Yazdır / PDF</button>
