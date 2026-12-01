@@ -1,33 +1,58 @@
 <!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><title>Klasöre yazma testi</title>
-<style>body{font:16px Segoe UI,Arial,sans-serif;max-width:720px;margin:40px auto;padding:0 16px;color:#111}
-button{font-size:18px;padding:12px 20px;cursor:pointer}pre{background:#f3f4f6;padding:12px;white-space:pre-wrap}</style></head>
+<style>body{font:16px Segoe UI,Arial,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;color:#111}
+button{font-size:17px;padding:11px 18px;cursor:pointer;margin:4px 6px 4px 0}pre{background:#f3f4f6;padding:12px;white-space:pre-wrap}</style></head>
 <body>
-<h2>Edge klasöre yazabiliyor mu? (1 dakikalık test)</h2>
+<h2>Edge klasöre yazabiliyor mu? (test 2)</h2>
 <p>Bu sayfa hiçbir şey kurmaz. Seçtiğin klasöre sadece <b>yazma_testi.txt</b> adında küçük bir dosya yazar ve okur.</p>
 <ol>
-  <li>Önce Dosya Gezgini → <b>Bu bilgisayar</b> → üstte <b>Ağ sürücüsüne bağlan</b> → sürücü <b>Z:</b>, klasör <code>\\10.30.1.5\MD_Maintenance</code> (yönetici izni gerekmez).</li>
-  <li>Aşağıdaki düğmeye bas, klasör olarak <b>Z:\...\Fiam\src</b> seç, Edge sorarsa <b>Düzenlemeye izin ver</b> de.</li>
-  <li>Aynı testi bir de <code>\\10.30.1.5\...</code> yolunu doğrudan seçerek dene.</li>
+  <li>Bu dosyayı ortak klasördeki <b>Fiam</b> klasörüne (TABANCA_PIN.html'in yanına) kopyala ve <b>oradan</b> çift tıklayıp aç.</li>
+  <li><b>① Klasör seç ve test et</b> → <code>Fiam\src</code> klasörünü seç → izin ver.</li>
+  <li>Sayfayı <b>kapat</b>, tekrar aç ve <b>② Kayıtlı klasörü tekrar dene</b>'ye bas (klasörü bir daha seçmek gerekiyor mu, onu ölçer).</li>
 </ol>
-<button id="b">📁 Klasör seç ve test et</button>
-<pre id="o">Sonuç burada görünecek.</pre>
+<button id="b1">📁 ① Klasör seç ve test et</button>
+<button id="b2">🔁 ② Kayıtlı klasörü tekrar dene</button>
+<pre id="o"></pre>
 <script>
 const o = document.getElementById("o");
 const yaz = t => o.textContent += "\n" + t;
-document.getElementById("b").onclick = async () => {
-  o.textContent = "Tarayıcı: " + navigator.userAgent.match(/Edg\/[\d.]+|Chrome\/[\d.]+/)?.[0];
-  if (!window.showDirectoryPicker) return yaz("❌ Bu tarayıcı klasöre yazmayı desteklemiyor (Edge veya Chrome kullan).");
-  let dir;
-  try { dir = await window.showDirectoryPicker({ mode: "readwrite" }); yaz("✅ Klasör seçildi: " + dir.name); }
-  catch (e) { return yaz("❌ Klasör seçilemedi: " + e.name + " — " + e.message); }
+const ua = navigator.userAgent, tarayici = (ua.match(/Edg\/[\d.]+/) || ua.match(/Chrome\/[\d.]+/) || ["?"])[0];
+o.textContent = "Tarayıcı: " + tarayici + "\nSayfanın açıldığı yer: " + decodeURIComponent(location.href) +
+  (location.protocol === "file:" && location.host ? "  (AĞ KLASÖRÜ)" : location.protocol === "file:" ? "  (BU BİLGİSAYAR)" : "");
+
+// klasör tutamacını tarayıcı hafızasında sakla (IndexedDB)
+const idb = (mode, fn) => new Promise((res, rej) => {
+  const r = indexedDB.open("klasor_testi", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("k");
+  r.onsuccess = () => { const t = r.result.transaction("k", mode); const q = fn(t.objectStore("k")); t.oncomplete = () => res(q?.result); t.onerror = () => rej(t.error); };
+  r.onerror = () => rej(r.error);
+});
+async function dene(dir) {
   try {
     const f = await dir.getFileHandle("yazma_testi.txt", { create: true });
     const w = await f.createWritable(); await w.write("Test " + new Date().toLocaleString("tr-TR")); await w.close();
-    const txt = await (await f.getFile()).text();
-    yaz("✅ YAZILDI ve okundu: " + txt);
-    yaz("\nSONUÇ: Bu klasöre otomatik kayıt yapılabilir. Ekran görüntüsünü gönder.");
-  } catch (e) { yaz("❌ Yazılamadı: " + e.name + " — " + e.message); }
+    yaz("✅ YAZILDI ve okundu: " + await (await f.getFile()).text());
+    return true;
+  } catch (e) { yaz("❌ Yazılamadı: " + e.name + " — " + e.message); return false; }
+}
+document.getElementById("b1").onclick = async () => {
+  if (!window.showDirectoryPicker) return yaz("❌ Bu tarayıcı klasöre yazmayı desteklemiyor.");
+  let dir;
+  try { dir = await window.showDirectoryPicker({ id: "test", mode: "readwrite" }); yaz("\n① Klasör seçildi: " + dir.name); }
+  catch (e) { return yaz("\n① ❌ Klasör seçilemedi: " + e.name + " — " + e.message); }
+  if (await dene(dir)) { try { await idb("readwrite", s => s.put(dir, "dir")); yaz("Klasör hafızaya alındı. Şimdi sayfayı kapat, tekrar aç ve ② düğmesine bas."); } catch (e) { yaz("⚠️ Hafızaya alınamadı: " + e.name); } }
+};
+document.getElementById("b2").onclick = async () => {
+  let dir; try { dir = await idb("readonly", s => s.get("dir")); } catch (e) {}
+  if (!dir) return yaz("\n② ❌ Hafızada klasör yok (önce ① yap; ya da tarayıcı bu sayfa için hafıza tutmuyor).");
+  yaz("\n② Hafızadaki klasör: " + dir.name);
+  let izin = await dir.queryPermission({ mode: "readwrite" });
+  yaz("İzin durumu (sormadan): " + izin + (izin === "granted" ? "  → hiç sormadan yazabilir" : ""));
+  if (izin !== "granted") {
+    try { izin = await dir.requestPermission({ mode: "readwrite" }); } catch (e) { izin = "hata " + e.name; }
+    yaz("İzin istendi, sonuç: " + izin + (izin === "granted" ? "  → tek tıkla izin yeterli, klasör yeniden seçilmedi" : ""));
+  }
+  if (izin === "granted" && await dene(dir)) yaz("\nSONUÇ: Ekran görüntüsünü gönder.");
 };
 </script>
 </body></html>
