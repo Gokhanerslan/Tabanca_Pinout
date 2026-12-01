@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><title>Klasöre yazma testi</title>
+<style>body{font:16px Segoe UI,Arial,sans-serif;max-width:720px;margin:40px auto;padding:0 16px;color:#111}
+button{font-size:18px;padding:12px 20px;cursor:pointer}pre{background:#f3f4f6;padding:12px;white-space:pre-wrap}</style></head>
+<body>
+<h2>Edge klasöre yazabiliyor mu? (1 dakikalık test)</h2>
+<p>Bu sayfa hiçbir şey kurmaz. Seçtiğin klasöre sadece <b>yazma_testi.txt</b> adında küçük bir dosya yazar ve okur.</p>
+<ol>
+  <li>Önce Dosya Gezgini → <b>Bu bilgisayar</b> → üstte <b>Ağ sürücüsüne bağlan</b> → sürücü <b>Z:</b>, klasör <code>\\10.30.1.5\MD_Maintenance</code> (yönetici izni gerekmez).</li>
+  <li>Aşağıdaki düğmeye bas, klasör olarak <b>Z:\...\Fiam\src</b> seç, Edge sorarsa <b>Düzenlemeye izin ver</b> de.</li>
+  <li>Aynı testi bir de <code>\\10.30.1.5\...</code> yolunu doğrudan seçerek dene.</li>
+</ol>
+<button id="b">📁 Klasör seç ve test et</button>
+<pre id="o">Sonuç burada görünecek.</pre>
+<script>
+const o = document.getElementById("o");
+const yaz = t => o.textContent += "\n" + t;
+document.getElementById("b").onclick = async () => {
+  o.textContent = "Tarayıcı: " + navigator.userAgent.match(/Edg\/[\d.]+|Chrome\/[\d.]+/)?.[0];
+  if (!window.showDirectoryPicker) return yaz("❌ Bu tarayıcı klasöre yazmayı desteklemiyor (Edge veya Chrome kullan).");
+  let dir;
+  try { dir = await window.showDirectoryPicker({ mode: "readwrite" }); yaz("✅ Klasör seçildi: " + dir.name); }
+  catch (e) { return yaz("❌ Klasör seçilemedi: " + e.name + " — " + e.message); }
+  try {
+    const f = await dir.getFileHandle("yazma_testi.txt", { create: true });
+    const w = await f.createWritable(); await w.write("Test " + new Date().toLocaleString("tr-TR")); await w.close();
+    const txt = await (await f.getFile()).text();
+    yaz("✅ YAZILDI ve okundu: " + txt);
+    yaz("\nSONUÇ: Bu klasöre otomatik kayıt yapılabilir. Ekran görüntüsünü gönder.");
+  } catch (e) { yaz("❌ Yazılamadı: " + e.name + " — " + e.message); }
+};
+</script>
+</body></html>
