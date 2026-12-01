@@ -23,9 +23,27 @@ karakterli olsa da doğru çalışır; simgesi `Fiam/logo.ico` olur.
 - **Elle yapmak istersen:** `TABANCA_PIN.html`'e sağ tık → *Gönder → Masaüstü (kısayol oluştur)* → kısayola sağ tık →
   *Özellikler → Simge Değiştir…* → `Fiam/logo.ico`.
 
+## ✏️ Otomatik kayıt: düzenleme kopyası (önerilen)
+
+Edge, **ağ klasöründen** (`\\10.30.1.5\...`) açılan sayfanın klasöre yazmasına izin vermiyor; **bilgisayardan** açılan sayfanın
+ağ klasörüne yazmasına izin veriyor (Aralık 2026'da `KLASOR_TESTI.html` ile denendi). Bu yüzden düzenleyenler sayfanın kopyasını kullanır:
+
+1. Ağdaki sayfayı aç → **⚙️ Ayarlar → ✏️ Düzenleme kopyası indir** (ya da 🔒 Düzenle'ye basınca çıkan pencereden).
+2. İnen **Tabanca Rehberi DUZENLEME.html** dosyasını **masaüstüne** koy (bir kez).
+3. Düzenlerken onu aç → 🔒 Düzenle → ilk seferde **📁 Klasöre bağlan** → ağdaki `Fiam\src` → **İzin ver**.
+
+Sonra her değişiklik **1 saniye içinde** ağdaki `tabanca_makine_veriler.json` ve `veri.js`'e kendiliğinden yazılır; Kaydet / indir / taşı yok.
+Her kayıtta `src/yedek/` klasörüne yedek alınır, **son 50 kalır, eskiler kendiliğinden silinir**. Biri araya kaydettiyse çakışma uyarısı çıkar.
+
+- Kopyanın içinde `<base href="ağdaki Fiam klasörü">` vardır: veri, görseller ve Excel kütüphanesi her açılışta **ağdan** okunur, kopya eskimez.
+- Tarayıcı kapanınca yazma iznini unutabilir; 🔒 Düzenle deyince tek tıkla tekrar izin istenir (klasör yeniden seçilmez).
+- **Sayfa güncellenince:** `TABANCA_PIN.html` içindeki `UYG_SURUM` ile `src/surum.js` birlikte artırılır. Eski kopya açılınca
+  "yeni sürüm var" der; ⚙️ Ayarlar → **✏️ Düzenleme kopyasını yenile**.
+- Sadece bakanlar için hiçbir şey değişmez: ağdaki sayfa / kısayol.
+
 ## Kaydetme (bilgisayar / ağ klasörü)
 
-"Klasöre bağlan" özelliği **kapalı** (`TABANCA_PIN.html` içinde `const KLASOR_MODU = false;`). Ekranda klasör seçme çubuğu çıkmaz.
+"Klasöre bağlan" özelliği **ağdan açılan sayfada kapalı** (Edge izin vermiyor); düzenleme kopyasında açık (`KLASOR_MODU = true`).
 Bilgileri giren kişi değişiklikten sonra **💾 Kaydet**'e basar ve JSON dosyasını sunucudaki `Fiam\src` klasörüne kaydeder.
 Kayıt zamanı JSON'un içinde (`updatedAt`) saklanır; sayfanın üstünde herkes **🕒 Son güncelleme** zamanını görür.
 Sadece izleyenlerin hiçbir şey yapması gerekmez.
@@ -149,6 +167,8 @@ Hepsi **Markalar & Şablonlar** sayfasından değiştirilebilir, pin eklenip sil
 | `Fiam/TABANCA_PIN.html` | Uygulamanın kendisi |
 | `Fiam/logo.ico`, `Fiam/logo.svg` | Uygulama logosu |
 | `Fiam/src/tabanca_makine_veriler.json` | Asıl veri |
+| `Fiam/src/surum.js` | Sayfa sürümü; düzenleme kopyaları eski mi diye buna bakar |
+| `Fiam/KLASOR_TESTI.html` | Edge'in klasöre yazıp yazamadığını ölçen test sayfası |
 | `Fiam/src/veri.js` | Verinin kopyası; sayfa çift tıklayınca bunu okur (otomatik güncellenir, elle düzenleme) |
 | `Fiam/src/kaydet.php` | Sunucu modunda kaydetme ucu |
 | `Fiam/src/yedek/` | Otomatik yedekler (son 50) |

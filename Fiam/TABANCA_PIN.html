@@ -436,6 +436,7 @@
         <button onclick="reloadFromServer()">🔄 Yeniden yükle</button>
         <button class="btn-primary" onclick="exportJSON()">⬇️ Yedeği indir</button>
         <button onclick="downloadShortcut()" title="Logolu masaüstü kısayolu">📌 Masaüstü kısayolu indir</button>
+        <button class="btn-add" id="kopyaBtn" onclick="duzenlemeKopyasiIndir()" title="Otomatik kayıt için bilgisayarda açılan kopya">✏️ Düzenleme kopyası indir</button>
         <button class="edit-only" onclick="document.getElementById('jsonFileInput').click()">⬆️ Yedek yükle</button>
         <button class="edit-only btn-del" onclick="clearBrowserData()" title="Edge/Chrome hafızasındaki kaydı sil, klasördeki veriyi aç">🗑️ Tarayıcı kaydını sil</button>
         <input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none;" onchange="importJSON(event)">
@@ -448,7 +449,8 @@
         👀 <b>Bakmak için şifre gerekmez.</b> Makineni seç, şemada bir uca dokun; kablonun rengi ve adresi çıkar.<br>
         ✏️ <b>Değiştirmek için</b> sağ üstteki <b>🔒 Düzenle</b>'ye bas ve şifreyi gir. İlk şifre: <b>1234</b> — hemen değiştir!<br>
         ⏱️ 20 dakika hiçbir şey yapmazsan düzenleme kendiliğinden kilitlenir.<br>
-        💾 <b>Kaydetmek için:</b> değişiklikten sonra sağ üstteki <b>💾 Kaydet</b>'e bas; Edge'in kaydetme penceresinde sunucudaki <b>Fiam\src</b> klasörünü seç, <b>Değiştir</b> de. Herkes sayfayı yenileyince yeni veriyi görür.<br>        📌 <b>Masaüstü kısayolu:</b> Bu sayfadaki <b>📌 Masaüstü kısayolu indir</b> düğmesine bas, inen dosyayı masaüstüne sürükle. Logolu kısayol olur; sayfayı hep bu kısayoldan ve <b>aynı tarayıcıyla</b> aç.<br>
+        💾 <b>Otomatik kayıt:</b> ⚙️ Ayarlar → <b>✏️ Düzenleme kopyası indir</b> → inen dosyayı masaüstüne koy ve düzenlemeyi oradan yap. İlk seferde <b>Fiam\src</b> klasörünü bir kez seç; sonra her değişiklik ağdaki dosyaya kendiliğinden yazılır. Herkes sayfayı yenileyince yeni veriyi görür.<br>
+        💾 <b>Kopyasız:</b> ağdaki sayfada değişiklikten sonra <b>💾 Kaydet</b>'e bas; kaydetme penceresinde sunucudaki <b>Fiam\src</b> klasörünü seç, <b>Değiştir</b> de.<br>        📌 <b>Masaüstü kısayolu:</b> Bu sayfadaki <b>📌 Masaüstü kısayolu indir</b> düğmesine bas, inen dosyayı masaüstüne sürükle. Logolu kısayol olur; sayfayı hep bu kısayoldan ve <b>aynı tarayıcıyla</b> aç.<br>
 
         🌐 <b>Sunucuda:</b> Klasörü PHP'li hostinge yükle; kayıt <b>src/kaydet.php</b> ile yapılır ve şifreyi sunucu da kontrol eder.<br>
         🗂️ Sunucuda: her kayıtta <b>src/yedek/</b> klasörüne yedek alınır (son 50). Ayrıca <b>6 ayda bir</b> <b>src/yedek/6aylik/</b> klasörüne hiç silinmeyen kalıcı yedek alınır.<br>
@@ -462,8 +464,12 @@
 <div class="modal hidden" id="modal"><div class="modal-box" id="modalBox"></div></div>
 <input type="file" id="imgInput" accept="image/*" style="display:none">
 
+<script src="src/surum.js"></script>
 <script src="src/veri.js"></script>
 <script>
+/* Sayfanın kendi kaynağı (düzenleme kopyası üretmek için). Bu satır ana betiğin İLK satırı olmalı:
+   henüz hiçbir şey çizilmediği için sayfa, dosyadaki hâliyle alınır. */
+const KAYNAK_HTML = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
 /* ================== AYARLAR ================== */
 const API_URL = "src/kaydet.php";
 const LS_DATA = "tabanca_rehber_data_v5";
@@ -482,8 +488,14 @@ const SUNUCU_ADRESI = "";
 const SUNUCU_GECERLI = /^https?:\/\//i.test(SUNUCU_ADRESI);
 /* KLASÖR MODU: true yapılırsa "Klasöre bağlan" (otomatik klasöre kaydetme) geri gelir.
    Kapalıyken bilgisayar modunda kayıt sadece 💾 Kaydet ile JSON dosyası olarak yapılır (src klasörüne kaydedilir). */
-const KLASOR_MODU = false;
-const FOLDER_OFF = MODE === "file" && (SUNUCU_GECERLI || !KLASOR_MODU);   // klasör seçme kapalı
+const KLASOR_MODU = true;
+/* Edge, AĞ KLASÖRÜNDEN (\\sunucu\...) açılan sayfaya klasör seçtirmiyor (AbortError); bilgisayardan açılan sayfaya seçtiriyor
+   ve ağ klasörüne yazabiliyor (Aralık 2026 testi). Bu yüzden düzenleyenler sayfanın "düzenleme kopyasını" kullanır:
+   kopya bilgisayarda durur ama <base href> ile veri, görsel ve kütüphaneleri ağdaki Fiam klasöründen okur. */
+const UYG_SURUM = "2026.12.01";   // sayfa değişince bunu ve src/surum.js'i birlikte artır
+const AG_SAYFASI = MODE === "file" && !!location.host;               // \\10.30.1.5\... üzerinden açıldı
+const DUZENLEME_KOPYASI = !!window.TABANCA_KOPYA;                    // masaüstündeki düzenleme kopyası
+const FOLDER_OFF = MODE === "file" && (SUNUCU_GECERLI || !KLASOR_MODU || AG_SAYFASI);   // klasör seçme kapalı
 let dirHandle = null;   // dosya modunda bağlanan src klasörü
 
 /* ================== DURUM ================== */
@@ -1116,7 +1128,8 @@ async function finishConnect() {
    Windows .url dosyalarını sistem kod sayfasıyla okur; Türkçe Windows için Türkçe harfler cp1254 olarak yazılır. */
 function shortcutText(pageHref) {
   const href = pageHref.split("#")[0].split("?")[0];
-  const dirUrl = href.slice(0, href.lastIndexOf("/") + 1);
+  const baseHref = (document.baseURI || href).split("#")[0].split("?")[0];   // düzenleme kopyasında ağdaki Fiam klasörü
+  const dirUrl = baseHref.slice(0, baseHref.lastIndexOf("/") + 1);
   let icon;
   if (href.startsWith("file:")) {
     const u = new URL(dirUrl + "logo.ico");
@@ -1124,6 +1137,29 @@ function shortcutText(pageHref) {
     icon = u.host ? "\\\\" + u.host + path.replace(/\//g, "\\") : path.replace(/^\//, "").replace(/\//g, "\\");   // \\sunucu\yol veya C:\yol
   } else icon = dirUrl + "logo.ico";
   return `[InternetShortcut]\r\nURL=${href}\r\nIconFile=${icon}\r\nIconIndex=0\r\n`;
+}
+/* ✏️ Düzenleme kopyası: ağdaki sayfanın bilgisayarda açılacak kopyası. İçine <base href="ağdaki Fiam klasörü"> eklenir;
+   böylece veri (src/veri.js), görseller ve kütüphane ağdan okunur, kayıt da (klasör bir kez seçilince) ağdaki src'ye yazılır. */
+function duzenlemeKopyasiIndir() {
+  const kaynak = DUZENLEME_KOPYASI ? window.TABANCA_KOPYA.kaynak : location.href.split("#")[0].split("?")[0];
+  const dir = kaynak.slice(0, kaynak.lastIndexOf("/") + 1);
+  // işaretler parça parça yazılır: bu betiğin kendi metni de KAYNAK_HTML içinde, silme ifadesi onu yakalamasın
+  const A = "<!--" + "KOPYA-->", B = "<!--/" + "KOPYA-->";
+  const ek = A + `<base href="${esc(dir)}"><script>window.TABANCA_KOPYA = ${JSON.stringify({ kaynak, indirildi: new Date().toISOString(), surum: UYG_SURUM })};<\/script>` + B;
+  let html = KAYNAK_HTML.split(A).map((parca, i) => i === 0 ? parca : parca.slice(parca.indexOf(B) + B.length)).join("");
+  html = /<meta charset="?utf-8"?>/i.test(html) ? html.replace(/<meta charset="?utf-8"?>/i, m => m + ek) : html.replace(/<head>/i, m => m + ek);
+  download(html, "Tabanca Rehberi DUZENLEME.html", "text/html");
+  openModal(`<div class="modal-icon">✏️</div><h2>Düzenleme kopyası indirildi</h2>
+    <div class="help" style="text-align:left;font-size:14px">
+      Edge, ağ klasöründen açılan sayfanın klasöre yazmasına izin vermiyor; bilgisayardan açılan kopyaya izin veriyor.<br><br>
+      1️⃣ <b>İndirilenler</b>'deki <b>Tabanca Rehberi DUZENLEME.html</b> dosyasını <b>masaüstüne</b> taşı (bir kez).<br>
+      2️⃣ Düzenleyeceğin zaman <b>onu</b> çift tıklayıp aç → <b>🔒 Düzenle</b> → şifre.<br>
+      3️⃣ İlk seferde <b>📁 Klasöre bağlan</b> → ağdaki <b>Fiam\\src</b> klasörünü seç → <b>İzin ver</b>.<br>
+      Bundan sonra her değişiklik 1 saniye içinde ağdaki dosyaya <b>kendiliğinden</b> yazılır; Kaydet, indirme, taşıma yok.<br><br>
+      <span class="muted">Kopya veriyi her açılışta ağdan okur, eskimez. Sadece sayfanın kendisi güncellenirse kopya bunu söyler; o zaman buradan yeniden indir.
+      Bakanlar eskisi gibi ağdaki sayfayı / kısayolu kullanır.</span></div>
+    <div class="modal-actions" style="margin-top:14px"><button class="btn-primary" id="dkOk">Tamam</button></div>`);
+  $("dkOk").onclick = () => closeModal();
 }
 function downloadShortcut() {
   const text = shortcutText(location.href);
@@ -1345,7 +1381,8 @@ function updateStatus() {
   else { s.className = "pill b-green"; s.textContent = "✅ Kaydedildi" + (lastSavedAt ? " " + lastSavedAt.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : ""); }
 
   $("editBar").innerHTML = MODE === "file" && FOLDER_OFF
-    ? "✏️ <b>Düzenleme açık.</b> İşin bitince önce sağ üstteki <b>💾 Kaydet</b>'e bas (sunucudaki dosyaya doğrudan yazar), sonra <b>🔓 Kilitle</b>."
+    ? "✏️ <b>Düzenleme açık.</b> İşin bitince önce sağ üstteki <b>💾 Kaydet</b>'e bas (sunucudaki dosyaya doğrudan yazar), sonra <b>🔓 Kilitle</b>." +
+      (AG_SAYFASI ? ` &nbsp;💡 Kaydet'siz çalışmak için: <a href="javascript:duzenlemeKopyasiIndir()" style="color:#FCD34D">✏️ düzenleme kopyası indir</a>` : "")
     : "✏️ <b>Düzenleme açık.</b> Yaptığın değişiklikler kendiliğinden kaydedilir. İşin bitince sağ üstteki <b>🔓 Kilitle</b> butonuna bas.";
   // kaydedilmemiş değişiklik uyarısı (bilgisayar modunda 💾 Kaydet gerekir)
   $("unsavedBar").style.display = MODE === "file" && FOLDER_OFF && dirty ? "flex" : "none";
@@ -2427,6 +2464,17 @@ function unlock(pw) {
   render(); toast("🔓 Düzenleme açıldı");
   // bilgisayarda: daha önce seçilen klasör varsa, klasör seçtirmeden sadece izin iste
   if (MODE === "file" && !FOLDER_OFF && dirHandle && !serverOnline) reconnectFolder(true);
+  if (AG_SAYFASI && !SUNUCU_GECERLI && !unlock.soruldu) { unlock.soruldu = true; kopyaOner(); }
+}
+function kopyaOner() {
+  openModal(`<div class="modal-icon">💡</div><h2>Otomatik kayıt için düzenleme kopyası</h2>
+    <div class="help" style="text-align:left;font-size:14px">
+      Bu sayfa <b>ağ klasöründen</b> açıldı. Edge buradan klasöre yazmaya izin vermediği için burada kayıt sadece <b>💾 Kaydet</b> ile yapılır.<br><br>
+      <b>Kaydet / indir / taşı</b> uğraşı olmasın istiyorsan bir kez <b>✏️ Düzenleme kopyası</b> indir, masaüstüne koy ve düzenlemeyi oradan yap:
+      değişiklikler ağdaki dosyaya kendiliğinden yazılır.</div>
+    <div class="modal-actions" style="margin-top:14px"><button id="koNo">Şimdi değil</button><button class="btn-add" id="koGo">✏️ Düzenleme kopyası indir</button></div>`);
+  $("koNo").onclick = () => closeModal();
+  $("koGo").onclick = () => { closeModal(); duzenlemeKopyasiIndir(); };
 }
 async function lock(reason) {
   document.activeElement?.blur();
@@ -2836,7 +2884,21 @@ setInterval(async () => {
 }, 15000);
 
 if (MODE !== "file") $("connectBtn2").style.display = "none";
+if (MODE !== "file") $("kopyaBtn").style.display = "none";
+else if (DUZENLEME_KOPYASI) $("kopyaBtn").textContent = "✏️ Düzenleme kopyasını yenile";
 loadInitial();
+if (DUZENLEME_KOPYASI) {   // ağdaki sayfa güncellendiyse kopyayı yenilemesini söyle
+  const agSurum = window.TABANCA_SURUM;
+  document.title = "✏️ " + document.title;
+  if (agSurum && agSurum !== UYG_SURUM) setTimeout(() => openModal(`<div class="modal-icon">🆕</div><h2>Rehberin yeni sürümü var</h2>
+    <div class="help" style="text-align:left;font-size:14px">Ağdaki sayfa güncellenmiş (bu kopya: <b>${esc(UYG_SURUM)}</b>, ağdaki: <b>${esc(agSurum)}</b>).<br>
+      Veriler etkilenmez. Yeni özellikler için bu kopyayı yenile: <b>⚙️ Ayarlar → ✏️ Düzenleme kopyasını yenile</b>, inen dosyayı eskisinin yerine koy.</div>
+    <div class="modal-actions" style="margin-top:14px"><button id="svLater">Sonra</button><button class="btn-add" id="svGo">✏️ Şimdi yenile</button></div>`), 800);
+  document.addEventListener("click", e => {
+    if (e.target?.id === "svLater") closeModal();
+    if (e.target?.id === "svGo") { closeModal(); duzenlemeKopyasiIndir(); }
+  });
+}
 </script>
 </body>
 </html>
