@@ -253,6 +253,7 @@
     </div>
     <div class="top-actions">
       <button class="btn-add edit-only" onclick="saveClick()" title="Ctrl+S">💾 Kaydet</button>
+      <button class="btn-add" id="kopyaBtnUst" onclick="duzenlemeKopyasiIndir()" style="display:none" title="Kaydet'siz, otomatik kayıt için bilgisayarda açılan kopya">✏️ Düzenleme kopyası indir</button>
       <button class="lock-btn" id="lockBtn" onclick="toggleLock()">🔒 Düzenle</button>
     </div>
   </header>
@@ -2886,6 +2887,7 @@ setInterval(async () => {
 if (MODE !== "file") $("connectBtn2").style.display = "none";
 if (MODE !== "file") $("kopyaBtn").style.display = "none";
 else if (DUZENLEME_KOPYASI) $("kopyaBtn").textContent = "✏️ Düzenleme kopyasını yenile";
+if (AG_SAYFASI && !SUNUCU_GECERLI) $("kopyaBtnUst").style.display = "";   // ağdan açılan sayfada üstte de göster
 loadInitial();
 if (DUZENLEME_KOPYASI) {   // ağdaki sayfa güncellendiyse kopyayı yenilemesini söyle
   const agSurum = window.TABANCA_SURUM;
