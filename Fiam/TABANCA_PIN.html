@@ -237,6 +237,9 @@
     .wire-badge { background: #fff; color: #000; border-color: #999; }
     .swatch, .dual-swatch { border-color: #000; }
   }
+.folder-line{margin-top:4px;font-size:12.5px;color:#94A3B8;overflow-wrap:anywhere;cursor:pointer}
+.folder-line b{color:#CBD5E1;font-weight:600}
+.folder-line .ok{color:#86EFAC}.folder-line .warn{color:#FCD34D}
 </style>
 </head>
 <body>
@@ -250,6 +253,7 @@
         <span id="statusLine"></span>
         <span class="pill b-blue" id="saveStatus">Yükleniyor…</span>
       </div>
+      <div class="folder-line" id="folderLine" title="Tıkla: yolu kopyala"></div>
     </div>
     <div class="top-actions">
       <button class="btn-add edit-only" onclick="saveClick()" title="Ctrl+S">💾 Kaydet</button>
@@ -842,6 +846,10 @@ const SAVE_FILES = [
   { key: "fh_json", name: DATA_NAME, label: DATA_NAME, types: [{ description: "JSON", accept: { "application/json": [".json"] } }] }
 ];
 const saveHandles = {};
+const LS_SAVEOK = "tabanca_kayit_kontrol";
+function saveOkInfo() { try { const x = JSON.parse(localStorage.getItem(LS_SAVEOK) || "null"); return x && sameHref(x.href, location.href) ? x : null; } catch (e) { return null; } }
+function setSaveOk(v) { try { v ? localStorage.setItem(LS_SAVEOK, JSON.stringify({ href: location.href, at: new Date().toISOString() })) : localStorage.removeItem(LS_SAVEOK); } catch (e) {} }
+if (MODE === "file" && window.showSaveFilePicker) setTimeout(() => loadSaveHandles().then(() => { if (typeof db === "object" && db) updateStatus(); }).catch(() => {}), 0);
 async function loadSaveHandles() {
   for (const f of SAVE_FILES) if (!saveHandles[f.key]) { const h = await idbGet(f.key); if (h) saveHandles[f.key] = h; }
 }
@@ -869,7 +877,8 @@ async function writeAll() {
   db._rev = out._rev; db.updatedAt = out.updatedAt;
   // kontrol: sayfanın okuduğu src/veri.js gerçekten bu kayıt mı? (yanlış klasördeki dosya seçildiyse yakala)
   const check = await readServerVeri();
-  if (!check || check.updatedAt !== out.updatedAt) { saveLocal(); updateStatus(); return wrongFolder(); }
+  if (!check || check.updatedAt !== out.updatedAt) { setSaveOk(false); saveLocal(); updateStatus(); return wrongFolder(); }
+  setSaveOk(true);
   dirty = false; manualSavedAt = new Date(); saveLocal(); updateStatus(); closeModal();
   toast("✅ Sunucuya kaydedildi ve kontrol edildi (" + new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) + "). Herkes yenileyince görür.");
 }
@@ -1376,6 +1385,19 @@ function updateStatus() {
   $("statusLine").textContent = `🏭 ${machineCount()} makine · 🏷️ ${brands().length} marka` +
     (upd && !isNaN(upd) ? ` · 🕒 Son güncelleme: ${upd.toLocaleDateString("tr-TR")} ${upd.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}` : "") +
     (MODE === "file" && serverOnline && dirHandle ? ` · 📁 ${dirHandle.name}` : "");
+  // Bağlı klasör: veri nereden okunuyor, kayıt nereye gidiyor
+  const fl = $("folderLine");
+  if (fl) {
+    if (MODE === "server") fl.innerHTML = `🌐 Veri: <b>${esc(location.host + location.pathname.replace(/[^/]*$/, ""))}src</b> (sunucu)`;
+    else {
+      const ok = saveOkInfo();
+      const st = !EDIT ? "" : ok ? ` · 💾 Kayıt: <span class="ok">✅ bu klasöre (son kontrol ${new Date(ok.at).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })})</span>`
+        : saveHandles.fh_js ? ` · 💾 Kayıt: <span class="warn">⚠️ henüz kontrol edilmedi — 💾 Kaydet'e bas</span>`
+        : ` · 💾 Kayıt: <span class="warn">⚠️ kayıt dosyaları seçilmedi — ilk 💾 Kaydet'te seçilecek</span>`;
+      fl.innerHTML = `📂 Bağlı klasör: <b>${esc(srcFolderPath())}</b>${st}`;
+    }
+    fl.onclick = async () => { try { await navigator.clipboard.writeText(MODE === "server" ? location.href : srcFolderPath()); toast("📋 Yol kopyalandı."); } catch (e) {} };
+  }
   // Ayarlar → Kayıt klasörü
   const fp = $("folderPanel");
   if (fp) {
