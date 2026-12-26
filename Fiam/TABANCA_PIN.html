@@ -263,9 +263,9 @@
 
   <div class="edit-bar edit-only" id="editBar">✏️ <b>Düzenleme açık.</b> Yaptığın değişiklikler kendiliğinden kaydedilir. İşin bitince sağ üstteki <b>🔓 Kilitle</b> butonuna bas.</div>
   <div class="unsaved-bar" id="unsavedBar" style="display:none">
-    <div>⚠️ <b>Kaydedilmemiş değişiklik var.</b> Değişikliklerin şimdilik sadece bu bilgisayarda (Edge'in hafızasında) duruyor; başkaları göremez.
-      Kaydetmeden sayfayı kapatırsan Edge <b>“Bu siteden ayrılınsın mı? Yaptığınız değişiklikler kaydedilmeyebilir”</b> diye uyarır:
-      orada <b>İptal</b>'e basıp önce <b>💾 Kaydet</b>'e bas.</div>
+    <div>⚠️ <b>Kaydedilmemiş değişiklik var.</b> Değişikliklerin şimdilik sadece bu bilgisayarda duruyor; başkaları göremez.
+      <b>💾 Kaydet</b>'e <b>bir kez</b> bas: bundan sonra yaptığın her değişiklik <b>kendiliğinden</b> sunucuya kaydedilir (Edge kapatılıp açılınca yine bir kez gerekir).
+      Kaydetmeden kapatırsan Edge “Bu siteden ayrılınsın mı?” diye uyarır: orada <b>İptal</b>'e bas.</div>
     <button class="btn-add" onclick="saveClick()">💾 Kaydet</button>
   </div>
 
@@ -692,6 +692,9 @@ function restoreRescue() {
 let warnedNoFolder = false, newerLocalNotice = false, dataSource = "", manualSavedAt = null;
 function changed() {        // her veri değişikliğinden sonra çağrılır
   dirty = true; saveLocal(); updateStatus();
+  if (MODE === "file" && FOLDER_OFF && !serverOnline) {   // ağ klasörü: dosyalar seçili ve izinliyse kendiliğinden kaydet
+    clearTimeout(saveTimer); saveTimer = setTimeout(autoDirectSave, 1500); return;
+  }
   if (MODE === "file" && !serverOnline && !warnedNoFolder) {
     warnedNoFolder = true;
     toast(dirHandle ? "🔗 Kaydetmek için Chrome'un klasör iznini onayla (⚙️ Ayarlar → 🔗 Klasöre izin ver)."
@@ -849,7 +852,7 @@ const saveHandles = {};
 const LS_SAVEOK = "tabanca_kayit_kontrol";
 function saveOkInfo() { try { const x = JSON.parse(localStorage.getItem(LS_SAVEOK) || "null"); return x && sameHref(x.href, location.href) ? x : null; } catch (e) { return null; } }
 function setSaveOk(v) { try { v ? localStorage.setItem(LS_SAVEOK, JSON.stringify({ href: location.href, at: new Date().toISOString() })) : localStorage.removeItem(LS_SAVEOK); } catch (e) {} }
-if (MODE === "file" && window.showSaveFilePicker) setTimeout(() => loadSaveHandles().then(() => { if (typeof db === "object" && db) updateStatus(); }).catch(() => {}), 0);
+if (MODE === "file" && window.showSaveFilePicker) setTimeout(() => checkAutoReady().then(() => { if (typeof db === "object" && db) updateStatus(); }).catch(() => {}), 0);
 async function loadSaveHandles() {
   for (const f of SAVE_FILES) if (!saveHandles[f.key]) { const h = await idbGet(f.key); if (h) saveHandles[f.key] = h; }
 }
@@ -867,19 +870,42 @@ async function directSave() {
   if (ready) return writeAll();
   saveSetup();
 }
-async function writeAll() {
+/* Otomatik kayıt: her değişiklikten 1,5 sn sonra, izin varsa sunucudaki dosyalara yazar */
+let autoReady = false, autoBusy = false;
+async function checkAutoReady() {
+  await loadSaveHandles();
+  let ok = !!window.showSaveFilePicker;
+  for (const f of SAVE_FILES) if (!saveHandles[f.key] || !(await handleOk(saveHandles[f.key]))) ok = false;
+  autoReady = ok; return ok;
+}
+async function autoDirectSave() {
+  if (!dirty || !EDIT) return;
+  if (autoBusy) { clearTimeout(saveTimer); saveTimer = setTimeout(autoDirectSave, 800); return; }
+  autoBusy = true;
+  try { if (await checkAutoReady()) await writeAll(true); }
+  finally { autoBusy = false; updateStatus(); }
+}
+async function writeAll(quiet) {
   const { out, texts } = buildSaveTexts();
   try {
     for (const f of SAVE_FILES) await writeHandle(saveHandles[f.key], texts[f.key]);
   } catch (e) {
+    autoReady = false;
+    if (quiet) { updateStatus(); toast("⚠️ Otomatik kayıt yapılamadı. 💾 Kaydet'e bas."); return; }
     return saveFail(e);
   }
   db._rev = out._rev; db.updatedAt = out.updatedAt;
   // kontrol: sayfanın okuduğu src/veri.js gerçekten bu kayıt mı? (yanlış klasördeki dosya seçildiyse yakala)
   const check = await readServerVeri();
-  if (!check || check.updatedAt !== out.updatedAt) { setSaveOk(false); saveLocal(); updateStatus(); return wrongFolder(); }
-  setSaveOk(true);
-  dirty = false; manualSavedAt = new Date(); saveLocal(); updateStatus(); closeModal();
+  if (!check || check.updatedAt !== out.updatedAt) { autoReady = false; setSaveOk(false); saveLocal(); updateStatus(); return wrongFolder(); }
+  setSaveOk(true); autoReady = true;
+  // kayıt sürerken yeni değişiklik yapıldıysa onu da kaydet
+  const strip = d => JSON.stringify({ ...d, _rev: 0, updatedAt: 0 });
+  const changedMeanwhile = strip(db) !== strip(out);
+  dirty = changedMeanwhile; manualSavedAt = new Date(); saveLocal(); updateStatus();
+  if (changedMeanwhile) { clearTimeout(saveTimer); saveTimer = setTimeout(autoDirectSave, 1000); }
+  if (quiet) return;
+  closeModal();
   toast("✅ Sunucuya kaydedildi ve kontrol edildi (" + new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) + "). Herkes yenileyince görür.");
 }
 /* Sayfanın yanındaki src/veri.js dosyasını yeniden okur (önbelleği atlayarak) */
@@ -1354,10 +1380,11 @@ function updateStatus() {
   else { s.className = "pill b-green"; s.textContent = "✅ Kaydedildi" + (lastSavedAt ? " " + lastSavedAt.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : ""); }
 
   $("editBar").innerHTML = MODE === "file" && FOLDER_OFF
-    ? "✏️ <b>Düzenleme açık.</b> İşin bitince önce sağ üstteki <b>💾 Kaydet</b>'e bas (sunucudaki dosyaya doğrudan yazar), sonra <b>🔓 Kilitle</b>."
+    ? (autoReady ? "✏️ <b>Düzenleme açık.</b> ✅ <b>Otomatik kayıt açık:</b> her değişiklik birkaç saniye içinde sunucuya kaydedilir. İşin bitince <b>🔓 Kilitle</b>."
+                 : "✏️ <b>Düzenleme açık.</b> Önce sağ üstteki <b>💾 Kaydet</b>'e <b>bir kez</b> bas; sonra her değişiklik kendiliğinden sunucuya kaydedilir. İşin bitince <b>🔓 Kilitle</b>.")
     : "✏️ <b>Düzenleme açık.</b> Yaptığın değişiklikler kendiliğinden kaydedilir. İşin bitince sağ üstteki <b>🔓 Kilitle</b> butonuna bas.";
   // kaydedilmemiş değişiklik uyarısı (bilgisayar modunda 💾 Kaydet gerekir)
-  $("unsavedBar").style.display = MODE === "file" && FOLDER_OFF && dirty ? "flex" : "none";
+  $("unsavedBar").style.display = MODE === "file" && FOLDER_OFF && dirty && !(autoReady && EDIT) ? "flex" : "none";
 
   // Dosya modunda klasör bağlı değilse uyarı çubuğu
   const banner = $("fileBanner");
