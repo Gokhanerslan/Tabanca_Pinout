@@ -31,6 +31,8 @@
     background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.5); color: #FECACA; border-radius: 12px;
     padding: 10px 14px; margin-bottom: 12px; font-size: 14px; line-height: 1.5; }
   .unsaved-bar b { color: #fff; }
+  #modalBox label.sec { display: flex; align-items: flex-start; gap: 9px; margin-top: 7px; font-size: 14px; line-height: 1.45; cursor: pointer; }
+  #modalBox label.sec input { width: 18px; height: 18px; min-height: 0; margin: 1px 0 0; padding: 0; flex: none; }
   body.program .no-program { display: none !important; }   /* program kendiliğinden kaydeder: Kaydet düğmesi gerekmez */
   .edit-bar { background: linear-gradient(90deg, rgba(245,158,11,.18), rgba(245,158,11,.06)); border: 1px solid rgba(245,158,11,.45);
     color: #FDE68A; border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; font-size: 14px; }
@@ -1696,6 +1698,52 @@ function gunsBar(m) {   // makinede birden fazla tabanca varsa aralarında geçi
     ${EDIT ? `<button class="btn-sm" onclick="addExtraGun('${m.id}')">➕ Bu makineye bir tabanca daha ekle</button>` : ""}</div>`;
 }
 
+/* Tabancayı bütün bağlantılarıyla (uçlar, kablo renkleri, adresler, köprüler) başka makineye kopyala */
+function copyGunDialog(id) {
+  const src = getMachine(id); if (!src?.brand) return;
+  const regions = [...new Set(db.machines.map(regionOf))].sort((a, b) => a.localeCompare(b, "tr"));
+  openModal(`<div class="modal-icon">📋</div><h2>Tabancayı başka makineye kopyala</h2>
+    <div class="help" style="text-align:left;font-size:14px">
+      Kopyalanan: <b>${esc(src.code)}</b> ${esc(src.name)} · 🔫 <b>${esc(src.brand)}${src.gunCode ? " · " + esc(src.gunCode) : ""}</b></div>
+    <div style="display:grid;gap:10px;margin-top:12px;text-align:left">
+      <label class="muted">1️⃣ Bölge<br><select id="cgRegion" style="width:100%">${regions.map(r => `<option value="${esc(r)}" ${r === regionOf(src) ? "selected" : ""}>📍 ${esc(r)}</option>`).join("")}</select></label>
+      <label class="muted">2️⃣ Hangi makineye?<br><select id="cgMachine" style="width:100%"></select></label>
+      <div id="cgWhere" class="help" style="font-size:14px"></div>
+      <label class="sec"><input type="checkbox" id="cgAddr" checked><span>Adresleri de kopyala</span></label>
+    </div>
+    <div class="modal-actions" style="margin-top:14px"><button id="cgCancel">Vazgeç</button><button class="btn-add" id="cgOk">📋 Kopyala</button></div>`);
+  const where = () => {      // makinede zaten tabanca varsa: yanına ekle (varsayılan) ya da birinin yerine koy
+    const t = getMachine($("cgMachine").value), g = t ? gunsOf(t) : [];
+    $("cgOk").disabled = !t;
+    $("cgWhere").innerHTML = !t || g.some(x => !x.brand) ? "" : `Bu makinede zaten tabanca var:<br>` +
+      `<label class="sec"><input type="radio" name="cgPlace" value="" checked> <span>➕ Yanına ${Math.max(...g.map(x => x.gunNo || 1)) + 1}. tabanca olarak ekle</span></label>` +
+      g.filter(x => x.id !== src.id).map(x => `<label class="sec"><input type="radio" name="cgPlace" value="${x.id}"> <span>♻️ ${esc(x.brand)}${x.gunCode ? " · " + esc(x.gunCode) : ""} yerine koy (onun bağlantıları silinir)</span></label>`).join("");
+  };
+  const fill = () => {
+    const list = db.machines.filter(m => !(m.gunNo > 1) && regionOf(m) === $("cgRegion").value).sort((a, b) => String(a.code).localeCompare(String(b.code), "tr", { numeric: true }));
+    $("cgMachine").innerHTML = `<option value="">🏭 Makine seç (${list.length})</option>` + list.map(m => {
+      const g = gunsOf(m).filter(x => x.brand);
+      return `<option value="${m.id}">${g.length ? "✅" : "🔫"} ${esc(m.code)} — ${esc(m.name)}${g.length ? ` (${esc(g.map(x => x.gunCode || x.brand).join(", "))})` : ""}</option>`;
+    }).join("");
+    where();
+  };
+  $("cgRegion").onchange = fill; $("cgMachine").onchange = where; fill();
+  $("cgCancel").onclick = () => closeModal(true);
+  $("cgOk").onclick = () => copyGun(id, $("cgMachine").value, document.querySelector('[name="cgPlace"]:checked')?.value, $("cgAddr").checked);
+}
+function copyGun(srcId, machineId, replaceId, withAddr) {
+  const src = getMachine(srcId), t = getMachine(machineId);
+  if (!src || !t) { toast("Önce bir makine seç."); return; }
+  const m = replaceId ? getMachine(replaceId) : gunsOf(t).find(x => !x.brand) || makeExtraGun(t);
+  if (!m) return;
+  if (m.brand !== src.brand || !m.gunCode) m.gunCode = nextGunCode(src.brand, m.id);   // aynı marka tabancanın kendi kodu kalır
+  m.brand = src.brand; m.shellColor = src.shellColor; m.image = src.image || ""; m.done = false;
+  m.pins = src.pins.map(p => ({ ...p, addr: withAddr ? p.addr : "" }));
+  m.bridges = normBridges(src.bridges);
+  closeModal(); ui.machineId = m.id; ui.selPin = null; saveUI(); changed(); openPage("pins");
+  toast(`📋 ${src.gunCode || src.brand} → ${m.code} makinesine kopyalandı (${m.gunCode}).`);
+}
+
 /* Tabanca kodu: TQ-[MARKA]-[NO]  ör. TQ-DES-01, TQ-FIA-02, TQ-DOG-03, TQ-SEH-01, TQ-KIL-01 */
 function gunPrefix(brand) {
   const tr = { "Ç": "C", "Ğ": "G", "İ": "I", "I": "I", "Ö": "O", "Ş": "S", "Ü": "U" };
@@ -2228,6 +2276,7 @@ function renderPins() {
       </div>
       <div class="row" style="margin-top:10px;">
         <button class="btn-sm" style="background:#6366F1;border-color:#6366F1;color:#fff" onclick="printPins()">🖨️ Yazdır / PDF</button>
+        <button class="btn-add btn-sm" onclick="copyGunDialog('${m.id}')">📋 Başka makineye kopyala</button>
         <button class="btn-sm" onclick="exportMachinePinsCSV()">📊 Excel'e aktar</button>
         <button class="btn-sm" onclick="syncFromTemplate()">🔄 Markanın listesinden güncelle</button>
         <button class="btn-sm" onclick="saveAsTemplate()">⭐ Bunu markanın listesi yap</button>

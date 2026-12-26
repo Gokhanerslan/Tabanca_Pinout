@@ -65,6 +65,8 @@ kendiliğinden sunucuya yönlenir.
   2. **🔫 Makineye tabanca ata** — ① bölge seçilir, ② o bölgenin makineleri listelenir ve makine seçilir (istenirse sadece tabancası olmayanlar),
      ③ marka ve tabanca kodu girilir. **Ata ve şemayı aç** deyince markanın uç listesi makineye gelir ve bağlantı şeması hemen açılır.
 - Yeni makine eklerken marka da seçilirse makine eklenir, tabanca atanır ve bağlantı şeması tek adımda açılır.
+- **📋 Başka makineye kopyala** (Bağlantı Şeması, düzenleme modu): tabancayı uçları, kablo renkleri, adresleri ve köprüleriyle seçilen makineye kopyalar.
+  Makinede zaten tabanca varsa kopya 2. tabanca olarak eklenir ya da istenirse onun yerine konur. İstenirse adresler boş bırakılır.
 - Tabancası olmayan makineler listede **🔫 Tabanca yok** olarak görünür ve filtrelenebilir.
 - Fabrikadaki **290 makine** (`MAKINELER_2026.xlsx`) listeye yüklendi; Excel'deki "Kritik = EVET" olanlar **⚠️ Kritik** olarak görünür ve süzülebilir.
 - **Yeni makine geldiğinde:** düzenleme modunda **➕ Makine ekle** ile tek tek, ya da **⬆️ Excel'den makine yükle** ile toplu eklenir.
