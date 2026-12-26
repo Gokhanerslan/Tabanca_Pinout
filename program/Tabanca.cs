@@ -191,7 +191,7 @@ namespace TabancaRehberi
         static void Mesaj(string metin)
         {
             try { MessageBoxW(IntPtr.Zero, metin, "Tabanca Bağlantı Rehberi", 0x30 | 0x10000 | 0x40000); }   // uyarı simgesi, öne getir
-            catch (DllNotFoundException) { Console.Error.WriteLine(metin); }
+            catch (TypeLoadException) { Console.Error.WriteLine(metin); }      // Windows dışında (deneme)
         }
 
         /* ---------- İstekler ---------- */

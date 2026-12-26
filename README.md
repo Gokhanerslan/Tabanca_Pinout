@@ -2,48 +2,51 @@
 
 Tabanca markalarının pin şablonlarını ve makinelerin kablo/adres bağlantılarını Excel yerine tek bir HTML sayfasından yönetmek için.
 
-## Kullanım 1 — Bilgisayarda, sunucusuz
+## Kullanım 1 — Tabanca.exe (önerilen, Excel gibi)
 
-1. Repoyu indir (**Code → Download ZIP**) ve zip'ten çıkar.
-2. `Fiam/TABANCA_PIN.html` dosyasına çift tıkla (**Google Chrome** veya **Microsoft Edge** ile).
-3. Üstteki **KLASÖRE BAĞLAN** butonuna bas ve `Fiam/src` klasörünü seç, izin ver.
+`Fiam` klasöründeki dosyalar ağ paylaşımında (ör. `\\10.30.1.5\...\Tabanca`) yan yana durur:
 
-Bundan sonra yapılan her değişiklik doğrudan `Fiam/src/tabanca_makine_veriler.json` dosyasına yazılır ve `Fiam/src/yedek/` klasörüne yedek alınır. Klasör ortak bir ağ sürücüsünde de olabilir; iki kişi aynı anda kaydederse çakışma uyarısı çıkar.
+```
+Tabanca.exe            ← düzenleyen bunu açar
+TABANCA_PIN.html       ← sadece bakanlar bunu da açabilir
+Tabanca_Listesi.xlsx   ← her kayıtta kendiliğinden yazılır
+src\                   ← veriler ve yedekler
+```
 
-> Firefox / Safari dosyaya doğrudan yazamaz: sayfa açılır ve veriler görünür, değişiklikler sadece o tarayıcıda saklanır.
+1. `Tabanca.exe`'ye çift tıkla. Rehber kendi penceresinde açılır.
+2. **🔒 Düzenle** → şifre. Yaptığın her değişiklik 1–2 saniye içinde `src` klasörüne yazılır; klasör seçmek, izin vermek ya da
+   Kaydet'e basmak yoktur.
+3. Masaüstüne koymak için: **⚙️ Ayarlar → 📌 Masaüstü kısayolu**. Logo programın içindedir.
 
-## Masaüstü kısayolu (logolu)
+Başka bilgisayarda da aynıdır: kısayolu açmak yeter, bir şey kurulmaz ve ayarlanmaz.
 
-Betik gerekmez. Sayfayı aç → **⚙️ Ayarlar → 📌 Masaüstü kısayolu indir** → inen `Tabanca Baglanti Rehberi.url` dosyasını
-**masaüstüne sürükle**. Sayfa kendi adresini bildiği için kısayol, klasör sunucudaki bir paylaşımda (`\\sunucu\...`) ve yol Türkçe
-karakterli olsa da doğru çalışır; simgesi `Fiam/logo.ico` olur.
+**Programı ilk kez koyarken:** dosya internetten indiği için Windows engelleyebilir. `Tabanca.exe`'ye sağ tık → *Özellikler* →
+altta **Engellemeyi kaldır** → *Tamam* (bir kez).
 
-- Kısayol Windows'un **varsayılan tarayıcısıyla** açar (genelde Edge). Sayfayı **hep aynı kısayoldan ve aynı tarayıcıyla** aç:
-  seçilen kayıt klasörü her tarayıcıda ayrı hatırlanır.
-- **Elle yapmak istersen:** `TABANCA_PIN.html`'e sağ tık → *Gönder → Masaüstü (kısayol oluştur)* → kısayola sağ tık →
-  *Özellikler → Simge Değiştir…* → `Fiam/logo.ico`.
+### Program ne yapar, ne yapmaz?
 
-## Kaydetme (bilgisayar / ağ klasörü)
+- `TABANCA_PIN.html` sayfasını Edge penceresinde açar ve sayfanın yaptığı kayıtları yanındaki `src` klasörüne, kullanıcının kendi
+  Windows izniyle yazar. Tarayıcı bir sayfanın ağ klasörüne kendiliğinden yazmasına izin vermediği için gereklidir.
+- Sadece çalıştığı bilgisayardan erişilir (`127.0.0.1`), hiçbir yere bilgi göndermez, kurulmaz, yönetici izni istemez; pencere
+  kapanınca kapanır.
+- Kaynak kodu `program/Tabanca.cs`; `program/derle.bat` onu Windows'ta hazır gelen derleyiciyle derler. `program/test.js` denemeleri,
+  GitHub'da gerçek Windows'ta, ağ klasöründen ve Edge ile çalışır (`.github/workflows/windows-deneme.yml`).
+- Şirket dışarıdan program çalıştırmaya izin vermiyorsa program açılmaz; o zaman aşağıdaki yollardan biri kullanılır.
 
-"Klasöre bağlan" özelliği **kapalı** (`TABANCA_PIN.html` içinde `const KLASOR_MODU = false;`). Ekranda klasör seçme çubuğu çıkmaz.
-Bilgileri giren kişi değişiklikten sonra **💾 Kaydet**'e basar ve JSON dosyasını sunucudaki `Fiam\src` klasörüne kaydeder.
-Kayıt zamanı JSON'un içinde (`updatedAt`) saklanır; sayfanın üstünde herkes **🕒 Son güncelleme** zamanını görür.
-Sadece izleyenlerin hiçbir şey yapması gerekmez.
+### Excel listesi
 
-## Ağ klasöründe: 💾 Kaydet (Excel gibi)
+Her kayıttan sonra `Tabanca_Listesi.xlsx` yeniden yazılır: **Bağlantılar** (kablo renkleri boyalı), **Makineler**, **Köprüler**.
+Excel bakmak, süzmek ve yazdırmak içindir; değişiklik programda yapılır. Dosya birinin ekranında açıksa kapatılınca güncellenir.
 
-Edge, ağ paylaşımındaki (`\\sunucu\...`) klasör için "Klasöre bağlan"ı iptal ediyor. Bu durumda değişiklik yaptıktan sonra
-sağ üstteki **💾 Kaydet**'e bas: `tabanca_makine_veriler.json` ve `veri.js` hazırlanır; Edge'in kaydetme penceresinde sunucudaki
-`Fiam\src` klasörünü seçip **Değiştir** de. Herkes sayfayı yenilediğinde yeni veriyi görür.
+### HTML'i doğrudan açmak
 
-- Bir kez: Edge → `edge://settings/downloads` → **"Her indirmede dosyanın nereye kaydedileceğini sor"** açık olsun
-  (pencere sonra hep aynı klasörde açılır). Kapalıysa dosyalar İndirilenler'e iner; oradan `src`'ye kopyala.
-- Aynı anda iki kişi düzenlerse son kaydeden diğerinin değişikliğini ezer; kalıcı ortak kullanım için web sunucusu önerilir.
+`TABANCA_PIN.html`'e çift tıklayan aynı veriyi görür; başkası kaydedince sayfa yenilemeden güncellenir (30 saniyede bir bakar).
+Buradan değişiklik yapılırsa **💾 Kaydet**'te `src` içindeki `veri.js` ve `tabanca_makine_veriler.json` dosyalarının bir kez seçilmesi,
+Edge her açıldığında da bir kez izin verilmesi gerekir.
 
-## Kullanım 2 — Web sunucusunda (önerilen, klasör seçmek gerekmez)
+## Kullanım 2 — Web sunucusunda
 
-Edge/Chrome, ağ paylaşımındaki (`\\sunucu\...`) bir klasöre sayfanın yazmasına izin vermiyor. Ortak kullanım için rehber bir
-web sunucusunda (IIS veya Apache + PHP) çalıştırılmalı; kurulum adımları **[BILGI_ISLEM_KURULUM.md](BILGI_ISLEM_KURULUM.md)** dosyasında.
+Rehber bir web sunucusunda (IIS veya Apache + PHP) da çalışır; o zaman program da gerekmez. Kurulum adımları **[BILGI_ISLEM_KURULUM.md](BILGI_ISLEM_KURULUM.md)** dosyasında.
 
 Sunucu hazır olunca `TABANCA_PIN.html` içindeki `const SUNUCU_ADRESI = "";` satırına adresi yaz
 (ör. `"http://10.30.1.5/tabanca/TABANCA_PIN.html"`): klasör seçme tamamen kapanır, ağ paylaşımındaki eski sayfa ve kısayollar
@@ -77,16 +80,15 @@ kendiliğinden sunucuya yönlenir.
 
 ## Kayıt güvenliği
 
-- **Yedekler:** Her kayıtta `src/yedek/` klasörüne yedek alınır (son 50 tutulur). Ayrıca **6 ayda bir** `src/yedek/6aylik/`
-  klasörüne `donem_YYYY-AA-GG.json` adıyla **hiç silinmeyen kalıcı yedek** alınır (sunucuda ve bilgisayarda).
-  Son kalıcı yedeğin tarihi **⚙️ Ayarlar**'da görünür.
-- **Bilgisayarda kayıt klasörü:** `Fiam/src` klasörü **bir kez** seçilir; sonra "Klasöre bağlan" çubuğu bir daha çıkmaz.
-  Klasörü değiştirmek sadece şifreyle girilen **⚙️ Ayarlar → 📁 Kayıt klasörü** bölümünden yapılır.
-  Chrome sayfa kapanınca yazma iznini unutabilir; kilidi açınca Chrome'un kendi küçük **izin** penceresi çıkar
-  (**“Her ziyarette izin ver”** seçilirse bir daha sormaz). İzin verilmezse değişiklikler tarayıcıda bekler, kaybolmaz.
-- Bilgisayarda (çift tıklayınca) değişiklikler, klasöre bağlanana kadar sadece o tarayıcıda durur; ekranın üstünde
-  **"⚠️ Değişikliklerin henüz dosyaya yazılmadı"** uyarısı çıkar ve sayfa kapatılırken tarayıcı uyarır.
-- Tarayıcıdaki kayıt klasördeki dosyadan yeniyse, sayfa açılınca o açılır (değişiklik kaybolmaz).
+- **Yedekler:** `src/yedek/` klasöründe son 50 yedek tutulur. Program 10 dakikada en fazla bir yedek alır, makine ya da tabanca
+  sayısı azalıyorsa her zaman alır; web sunucusunda her kayıtta alınır. Ayrıca **6 ayda bir** `src/yedek/6aylik/` klasörüne
+  `donem_YYYY-AA-GG.json` adıyla **hiç silinmeyen kalıcı yedek** alınır. Son kalıcı yedeğin tarihi **⚙️ Ayarlar**'da görünür.
+- **Yarım dosya kalmaz:** Program önce geçici dosyaya yazar, sonra yer değiştirir ve okuyup kontrol eder.
+- **Aynı anda iki kişi** kaydederse ikincisine sorulur; veri sessizce ezilmez.
+- **Program kapanır ya da ağ koparsa** değişiklik o bilgisayarda bekler, bağlantı gelince kendiliğinden kaydedilir.
+- `veri.js` ile JSON dosyasından biri eski kalmışsa program en son kaydedileni açar.
+- HTML doğrudan açıldığında klasördeki veri gösterilir. Tarayıcıda daha yeni, kaydedilmiş bir kopya varsa silinmez;
+  **⚙️ Ayarlar → ♻️ Geri getir** ile açılabilir.
 - "Kaydedilmemiş değişiklikler var" sorusunda İPTAL denirse değişiklikler silinmez; **⚙️ Ayarlar → ♻️ Geri getir** ile geri yüklenir.
 
 ## Köprüler
@@ -147,6 +149,7 @@ Hepsi **Markalar & Şablonlar** sayfasından değiştirilebilir, pin eklenip sil
 | Dosya | Açıklama |
 |---|---|
 | `Fiam/TABANCA_PIN.html` | Uygulamanın kendisi |
+| `Fiam/Tabanca.exe` | Sayfayı açan ve değişiklikleri `src` klasörüne yazan program (kaynağı `program/Tabanca.cs`) |
 | `Fiam/logo.ico`, `Fiam/logo.svg` | Uygulama logosu |
 | `Fiam/src/tabanca_makine_veriler.json` | Asıl veri |
 | `Fiam/src/veri.js` | Verinin kopyası; sayfa çift tıklayınca bunu okur (otomatik güncellenir, elle düzenleme) |

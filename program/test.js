@@ -45,6 +45,9 @@ async function windowsPencere() {
   bak("Edge penceresi açıldı ve programa bağlandı", await bekle(async () => (await pencere()) === 1, 40));
   bak("Pencere adres çubuğu olmadan (--app) açıldı", ps(`(Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like '*--app=http://127.0.0.1:${PORT}/*' } | Measure-Object).Count`) !== "0");
   bak("Yeniden açılınca aynı kapı", PORT === ilkKapi && await kapiBul() === ilkKapi, PORT);
+  const tek = fs.mkdtempSync(path.join(require("os").tmpdir(), "tek")); fs.copyFileSync(path.join(klasor, "Tabanca.exe"), path.join(tek, "Tabanca.exe"));
+  const y = spawn(path.join(tek, "Tabanca.exe"), [], { stdio: "ignore" }); acilan.push(y);
+  bak("Yanlış yere kopyalanırsa açıklama penceresi çıkıyor", await bekle(() => ps(`(Get-Process -Id ${y.pid}).MainWindowTitle`) === "Tabanca Bağlantı Rehberi", 15)); y.kill();
   const k = await iste("POST", "/__kisayol");
   const l = k.kod === 200 ? ps(`$k=(New-Object -ComObject Shell.Application).Namespace('${path.dirname(k.j.kisayol)}').ParseName('${path.basename(k.j.kisayol)}').GetLink; $s=''; $n=$k.GetIconLocation([ref]$s); $k.Path + '|' + $s + ',' + $n`) : JSON.stringify(k.j);
   const hedef = path.join(klasor, "Tabanca.exe").toLowerCase(), adla = hedef.replace(/^\\\\[\d.]+\\/, "\\\\" + require("os").hostname().toLowerCase() + "\\");
