@@ -31,6 +31,7 @@
     background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.5); color: #FECACA; border-radius: 12px;
     padding: 10px 14px; margin-bottom: 12px; font-size: 14px; line-height: 1.5; }
   .unsaved-bar b { color: #fff; }
+  body.program .no-program { display: none !important; }   /* program kendiliğinden kaydeder: Kaydet düğmesi gerekmez */
   .edit-bar { background: linear-gradient(90deg, rgba(245,158,11,.18), rgba(245,158,11,.06)); border: 1px solid rgba(245,158,11,.45);
     color: #FDE68A; border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; font-size: 14px; }
   body:not(.edit) .edit-only { display: none !important; }
@@ -256,7 +257,7 @@
       <div class="folder-line" id="folderLine" title="Tıkla: yolu kopyala"></div>
     </div>
     <div class="top-actions">
-      <button class="btn-add edit-only" onclick="saveClick()" title="Ctrl+S">💾 Kaydet</button>
+      <button class="btn-add edit-only no-program" onclick="saveClick()" title="Ctrl+S">💾 Kaydet</button>
       <button class="lock-btn" id="lockBtn" onclick="toggleLock()">🔒 Düzenle</button>
     </div>
   </header>
@@ -267,6 +268,10 @@
       <b>💾 Kaydet</b>'e <b>bir kez</b> bas: bundan sonra yaptığın her değişiklik <b>kendiliğinden</b> sunucuya kaydedilir (Edge kapatılıp açılınca yine bir kez gerekir).
       Kaydetmeden kapatırsan Edge “Bu siteden ayrılınsın mı?” diye uyarır: orada <b>İptal</b>'e bas.</div>
     <button class="btn-add" onclick="saveClick()">💾 Kaydet</button>
+  </div>
+
+  <div class="unsaved-bar" id="programBar" style="display:none">
+    <div id="programBarText"></div>
   </div>
 
   <div class="panel" id="fileBanner" style="display:none; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; border-color:rgba(245,158,11,.5);">
@@ -436,12 +441,12 @@
     <div class="panel">
       <div class="panel-title">💾 Kayıt ve yedek</div>
       <div class="row">
-        <button class="btn-add edit-only" onclick="saveClick()">💾 Şimdi kaydet</button>
+        <button class="btn-add edit-only no-program" onclick="saveClick()">💾 Şimdi kaydet</button>
         <button onclick="reloadFromServer()">🔄 Yeniden yükle</button>
         <button class="btn-primary" onclick="exportJSON()">⬇️ Yedeği indir</button>
-        <button onclick="downloadShortcut()" title="Logolu masaüstü kısayolu">📌 Masaüstü kısayolu indir</button>
+        <button onclick="downloadShortcut()" title="Logolu masaüstü kısayolu">📌 Masaüstü kısayolu</button>
         <button class="edit-only" onclick="document.getElementById('jsonFileInput').click()">⬆️ Yedek yükle</button>
-        <button class="edit-only btn-del" onclick="clearBrowserData()" title="Edge/Chrome hafızasındaki kaydı sil, klasördeki veriyi aç">🗑️ Tarayıcı kaydını sil</button>
+        <button class="edit-only btn-del no-program" onclick="clearBrowserData()" title="Edge/Chrome hafızasındaki kaydı sil, klasördeki veriyi aç">🗑️ Tarayıcı kaydını sil</button>
         <input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none;" onchange="importJSON(event)">
       </div>
       <div class="muted" style="margin-top:10px;line-height:1.7;" id="dataInfo"></div>
@@ -452,10 +457,11 @@
         👀 <b>Bakmak için şifre gerekmez.</b> Makineni seç, şemada bir uca dokun; kablonun rengi ve adresi çıkar.<br>
         ✏️ <b>Değiştirmek için</b> sağ üstteki <b>🔒 Düzenle</b>'ye bas ve şifreyi gir. İlk şifre: <b>1234</b> — hemen değiştir!<br>
         ⏱️ 20 dakika hiçbir şey yapmazsan düzenleme kendiliğinden kilitlenir.<br>
-        💾 <b>Kaydetmek için:</b> değişiklikten sonra sağ üstteki <b>💾 Kaydet</b>'e bas; Edge'in kaydetme penceresinde sunucudaki <b>Fiam\src</b> klasörünü seç, <b>Değiştir</b> de. Herkes sayfayı yenileyince yeni veriyi görür.<br>        📌 <b>Masaüstü kısayolu:</b> Bu sayfadaki <b>📌 Masaüstü kısayolu indir</b> düğmesine bas, inen dosyayı masaüstüne sürükle. Logolu kısayol olur; sayfayı hep bu kısayoldan ve <b>aynı tarayıcıyla</b> aç.<br>
-
-        🌐 <b>Sunucuda:</b> Klasörü PHP'li hostinge yükle; kayıt <b>src/kaydet.php</b> ile yapılır ve şifreyi sunucu da kontrol eder.<br>
-        🗂️ Sunucuda: her kayıtta <b>src/yedek/</b> klasörüne yedek alınır (son 50). Ayrıca <b>6 ayda bir</b> <b>src/yedek/6aylik/</b> klasörüne hiç silinmeyen kalıcı yedek alınır.<br>
+        💾 <b>Kaydetme:</b> Rehberi <b>Tabanca.exe</b> ile aç. Her değişiklik sunucudaki klasöre <b>kendiliğinden</b> kaydedilir; dosya seçmek, izin vermek ya da Kaydet'e basmak gerekmez.<br>
+        📊 <b>Excel:</b> Her kayıtta aynı klasördeki <b>Tabanca_Listesi.xlsx</b> da güncellenir. Excel bakmak içindir; değişikliği buradan yap.<br>
+        📌 <b>Masaüstü kısayolu:</b> <b>Tabanca.exe</b> açıkken bu sayfadaki <b>📌 Masaüstü kısayolu</b> düğmesine bas; logolu simge masaüstüne gelir.<br>
+        🌐 <b>TABANCA_PIN.html</b> dosyasını doğrudan açanlar da aynı veriyi görür. Orada değişiklik yapılırsa <b>💾 Kaydet</b>'te dosyaları seçmek gerekir.<br>
+        🗂️ <b>Yedekler:</b> <b>src/yedek/</b> klasöründe son 50 yedek durur. <b>6 ayda bir</b> <b>src/yedek/6aylik/</b> klasörüne hiç silinmeyen yedek alınır.<br>
         🕒 Üstte <b>Son güncelleme</b> zamanı yazar; bu zaman JSON dosyasının içinde saklanır.
       </div>
     </div>
@@ -477,6 +483,7 @@ const AUTOSAVE_MS = 1000;
 const BACKUP_KEEP = 50;
 const DATA_NAME = "tabanca_makine_veriler.json";
 const MODE = location.protocol === "file:" ? "file" : "server";   // çift tıklayınca "file"
+let PROGRAM = null;     // Tabanca.exe ile açıldıysa { surum, klasor, excel, excelZaman, excelAcik }
 /* SUNUCU ADRESİ — rehber bir web sunucusunda (PHP) çalışıyorsa adresini buraya yaz, örnek:
      const SUNUCU_ADRESI = "http://10.30.1.5/tabanca/TABANCA_PIN.html";
    Yazılınca: klasör seçme tamamen kapanır; sayfa ağ klasöründen / eski kısayoldan açılırsa kendiliğinden bu adrese geçer.
@@ -671,8 +678,8 @@ function convertLegacy(raw) {
    - DOSYA modu (HTML'e çift tıklayınca, file://): veriyi src/veri.js'ten okur;
      "Klasöre Bağlan" ile src klasörü seçilince doğrudan dosyalara yazar (Chrome / Edge).
 */
-function saveLocal() {
-  try { localStorage.setItem(LS_DATA, JSON.stringify({ data: db, dirty })); } catch (e) {}
+function saveLocal(elle = false) {   // elle: dosyalar indirildi ama src klasörüne konduğu bilinmiyor
+  try { localStorage.setItem(LS_DATA, JSON.stringify({ data: db, dirty, elle })); } catch (e) {}
 }
 function saveUI() {
   try { localStorage.setItem(LS_UI, JSON.stringify(ui)); } catch (e) {}
@@ -710,17 +717,38 @@ async function serverLoad() {
   if (!res.ok) throw new Error(res.status);
   const d = await res.json();
   if (d && "_periodic" in d) { lastPeriodic = d._periodic || null; delete d._periodic; }
+  if (d?._program) { PROGRAM = d._program; delete d._program; programaBaglan(); }
   return d;
 }
+// Şifrede Türkçe harf (ş, ğ, ı…) olabilir; istek başlığına olduğu gibi yazılamadığı için kodlanır
+const keyHeaders = () => editKey ? { "X-Edit-Key": encodeURIComponent(editKey), "X-Edit-Key-Enc": "uri" } : {};
 async function serverSave(data, force) {
-  const headers = { "Content-Type": "application/json" };
-  if (editKey) headers["X-Edit-Key"] = editKey;
+  const headers = { "Content-Type": "application/json", ...keyHeaders() };
   const res = await fetch(API_URL + (force ? "?force=1" : ""), { method: "POST", headers, body: JSON.stringify(data) });
   const out = await res.json().catch(() => ({}));
   if (res.ok) { if ("periodic" in out) lastPeriodic = out.periodic || null; return { ok: true, rev: out.rev, updatedAt: out.updatedAt }; }
   if (res.status === 409) return { conflict: true, server: out.server };
   if (res.status === 401) return { auth: true };
   return { error: out.message || res.status };
+}
+
+/* ---------- Program (Tabanca.exe) ----------
+   Aynı sayfa, küçük program üzerinden açılır: kayıtları program doğrudan yanındaki src klasörüne yazar (izin / dosya seçme yok).
+   Program, pencerenin açık olduğunu bu bağlantıdan anlar; pencere kapanınca kendisi de kapanır. */
+let programBag = null, programKapali = false;
+function programaBaglan() {
+  document.body.classList.add("program");
+  if (programBag) return;
+  programBag = new EventSource("/__canli");
+  programBag.onopen = () => { if (!programKapali) return; programKapali = false; if (dirty) saveNow(); else reloadQuiet().catch(() => {}); };
+  programBag.onerror = () => { if (programKapali) return; programKapali = true; serverOnline = false; updateStatus(); };
+  addEventListener("pagehide", () => navigator.sendBeacon("/__kapandi"));
+}
+async function reloadQuiet() {      // başka biri kaydettiyse güncel veriyi al
+  const server = await backendLoad(); serverOnline = true;
+  if ((parseInt(server._rev) || 0) !== db._rev && !dirty && !saving) {
+    db = normalize(server); saveLocal(); render(); toast("🔄 Yeni bilgiler geldi.");
+  } else updateStatus();
 }
 
 /* ---------- Yerel klasör (File System Access API) ---------- */
@@ -961,7 +989,8 @@ function saveSetup() {
     openModal(`<div class="modal-icon">💾</div><h2>${first ? "Kaydetmeyi bir kez ayarla" : "Kaydetmek için izin ver"}</h2>
       <div class="help" style="text-align:left;font-size:14px">
         ${first
-          ? `Aşağıdaki iki butona sırayla bas. Açılan Windows penceresinin <b>üstteki adres çubuğuna</b> şu yolu yapıştır (<b>📋 Klasör yolunu kopyala</b> → Ctrl+V → Enter). <b>İndirilenler'e kaydetme!</b><br>
+          ? `💡 Dosya seçmek istemiyorsan bu pencereyi kapat ve aynı klasördeki <b>Tabanca.exe</b> ile aç; orada her değişiklik kendiliğinden kaydedilir.<br><br>
+             Buradan kaydetmek için aşağıdaki iki butona sırayla bas. Açılan Windows penceresinin <b>üstteki adres çubuğuna</b> şu yolu yapıştır (<b>📋 Klasör yolunu kopyala</b> → Ctrl+V → Enter). <b>İndirilenler'e kaydetme!</b><br>
              <code style="display:block;margin:6px 0;padding:6px 8px;background:#0B1222;border-radius:6px;word-break:break-all">${esc(yol)}</code>
              oradaki <b>aynı isimli dosyayı</b> seç, <b>Kaydet</b> → <b>Evet (Değiştir)</b> de. Edge “düzenlemeye izin ver” sorarsa <b>İzin ver / Düzenle</b>'yi seç.<br><br>
              ✅ Bu ayar <b>bir kez</b> yapılır. Sonra 💾 Kaydet doğrudan sunucudaki dosyaların üzerine yazar, <b>hiçbir şey indirmez</b>.`
@@ -1002,7 +1031,7 @@ function srcFolderPath(pageHref = location.href) {   // bu sayfanın yanındaki 
 function manualSave() {
   db._rev = (parseInt(db._rev) || 0) + 1; db.updatedAt = new Date().toISOString();
   downloadDataFiles();
-  dirty = false; manualSavedAt = new Date(); saveLocal(); updateStatus();
+  dirty = false; manualSavedAt = new Date(); saveLocal(true); updateStatus();
   const yol = srcFolderPath();
   openModal(`<div class="modal-icon">💾</div><h2>Sunucuya kaydet</h2>
     <div class="help" style="text-align:left;font-size:14px">
@@ -1160,7 +1189,14 @@ function shortcutText(pageHref) {
   } else icon = dirUrl + "logo.ico";
   return `[InternetShortcut]\r\nURL=${href}\r\nIconFile=${icon}\r\nIconIndex=0\r\n`;
 }
-function downloadShortcut() {
+async function downloadShortcut() {
+  if (PROGRAM) {      // program kısayolu masaüstüne kendisi koyar (logo programın içinde)
+    try {
+      const r = await fetch("/__kisayol", { method: "POST" }), o = await r.json();
+      toast(r.ok ? "📌 Kısayol masaüstüne kondu: Tabanca Bağlantı Rehberi" : "⚠️ " + o.message);
+    } catch (e) { toast("⚠️ Program kapalı."); }
+    return;
+  }
   const text = shortcutText(location.href);
   const cp1254 = { "Ç": 0xC7, "Ğ": 0xD0, "İ": 0xDD, "Ö": 0xD6, "Ş": 0xDE, "Ü": 0xDC, "ç": 0xE7, "ğ": 0xF0, "ı": 0xFD, "ö": 0xF6, "ş": 0xFE, "ü": 0xFC };
   const bytes = []; let lossy = false;
@@ -1293,13 +1329,17 @@ async function loadInitial() {
     }
     dirty = false; saveLocal();
   } else {
-    // klasöre/sunucuya ulaşılamadı: bu tarayıcıdaki kayıt klasördeki veri.js'ten yeniyse onu aç (değişiklik kaybolmasın)
+    // HTML doğrudan açıldı: klasördeki veri.js esastır. Tarayıcıdaki kopya yalnızca kaydedilmemişse ya da
+    // indirilip henüz klasöre konmamışsa öne geçer; başka klasörden kalmış kopya veriyi gizlemesin.
     const fileD = window.TABANCA_VERI, ld = local?.data;
     const ver = d => [parseInt(d?._rev) || 0, Date.parse(d?.updatedAt || 0) || 0];
     const isNewer = (a, b) => { const [ra, ta] = ver(a), [rb, tb] = ver(b); return ra > rb || (ra === rb && ta > tb); };
     if (local?.dirty && ld) { db = normalize(ld); dirty = true; dataSource = "tarayıcı hafızası"; }
-    else if (ld && fileD && isNewer(ld, fileD)) { db = normalize(ld); dirty = true; newerLocalNotice = true; dataSource = "tarayıcı hafızası"; }
-    else if (fileD) { db = normalize(fileD); dataSource = "klasördeki dosya (veri.js)"; }   // src/veri.js (çift tıklayınca)
+    else if (local?.elle && ld && fileD && isNewer(ld, fileD)) { db = normalize(ld); dirty = true; newerLocalNotice = true; dataSource = "tarayıcı hafızası"; }
+    else if (fileD) {   // src/veri.js (çift tıklayınca)
+      if (ld && isNewer(ld, fileD)) rescueLocal(ld);   // daha yeni bir kopya varsa silme: Ayarlar → ♻️ Geri getir
+      db = normalize(fileD); dataSource = "klasördeki dosya (veri.js)";
+    }
     else if (ld) { db = normalize(ld); dataSource = "tarayıcı hafızası"; }
   }
   render();
@@ -1369,7 +1409,11 @@ function updateStatus() {
   const s = $("saveStatus");
   document.body.classList.toggle("edit", EDIT);
   $("lockBtn").textContent = EDIT ? "🔓 Kilitle" : "🔒 Düzenle";
-  const offText = MODE === "file" ? (dirHandle ? "Klasör izni bekleniyor" : "KLASÖR BAĞLI DEĞİL") : "SUNUCU YOK";
+  const offText = MODE === "file" ? (dirHandle ? "Klasör izni bekleniyor" : "KLASÖR BAĞLI DEĞİL") : PROGRAM && programKapali ? "PROGRAM KAPALI" : "SUNUCU YOK";
+  $("programBar").style.display = PROGRAM && !serverOnline ? "flex" : "none";
+  $("programBarText").innerHTML = (programKapali ? "⚠️ <b>Program kapalı.</b> Masaüstündeki <b>Tabanca</b> simgesine yeniden çift tıkla."
+                                                 : "⚠️ <b>Sunucudaki klasöre ulaşılamıyor.</b> Ağ bağlantını kontrol et.") +
+    (dirty ? " Değişikliğin bu bilgisayarda duruyor; bağlantı gelince kendiliğinden kaydedilir." : "");
   if (saving) { s.className = "pill b-blue"; s.textContent = "⏳ Kaydediliyor…"; }
   else if (!EDIT && !dirty) { s.className = "pill b-gray"; s.textContent = "👀 Sadece bakma modu"; }
   else if (MODE === "file" && FOLDER_OFF && dirty) { s.className = "pill b-amber"; s.textContent = "✏️ Kaydedilmedi — 💾 Kaydet'e bas"; }
@@ -1415,7 +1459,10 @@ function updateStatus() {
   // Bağlı klasör: veri nereden okunuyor, kayıt nereye gidiyor
   const fl = $("folderLine");
   if (fl) {
-    if (MODE === "server") fl.innerHTML = `🌐 Veri: <b>${esc(location.host + location.pathname.replace(/[^/]*$/, ""))}src</b> (sunucu)`;
+    const saat = t => new Date(t).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    if (PROGRAM) fl.innerHTML = `📂 Bağlı klasör: <b>${esc(PROGRAM.klasor)}</b> · <span class="ok">✅ Değişiklikler bu klasöre kendiliğinden kaydedilir</span>` +
+      (PROGRAM.excelAcik ? ` · 📊 <span class="warn">${esc(PROGRAM.excel)} birinin ekranında açık, kapatılınca güncellenecek</span>` : PROGRAM.excelZaman ? ` · 📊 ${esc(PROGRAM.excel)} güncel (${saat(PROGRAM.excelZaman)})` : "");
+    else if (MODE === "server") fl.innerHTML = `🌐 Veri: <b>${esc(location.host + location.pathname.replace(/[^/]*$/, ""))}src</b> (sunucu)`;
     else {
       const ok = saveOkInfo();
       const st = !EDIT ? "" : ok ? ` · 💾 Kayıt: <span class="ok">✅ bu klasöre (son kontrol ${new Date(ok.at).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })})</span>`
@@ -1423,7 +1470,7 @@ function updateStatus() {
         : ` · 💾 Kayıt: <span class="warn">⚠️ kayıt dosyaları seçilmedi — ilk 💾 Kaydet'te seçilecek</span>`;
       fl.innerHTML = `📂 Bağlı klasör: <b>${esc(srcFolderPath())}</b>${st}`;
     }
-    fl.onclick = async () => { try { await navigator.clipboard.writeText(MODE === "server" ? location.href : srcFolderPath()); toast("📋 Yol kopyalandı."); } catch (e) {} };
+    fl.onclick = async () => { try { await navigator.clipboard.writeText(PROGRAM ? PROGRAM.klasor : MODE === "server" ? location.href : srcFolderPath()); toast("📋 Yol kopyalandı."); } catch (e) {} };
   }
   // Ayarlar → Kayıt klasörü
   const fp = $("folderPanel");
@@ -1441,6 +1488,7 @@ function updateStatus() {
     (MODE === "file"
       ? (FOLDER_OFF ? `Çalışma şekli: <b>DOSYA</b> · Kayıt: <b>💾 Kaydet</b> ile JSON dosyası (sunucudaki <b>src</b> klasörüne)<br>`
                     : `Çalışma şekli: <b>YEREL DOSYA</b> · Klasör: <b>${serverOnline ? "BAĞLI (" + esc(dirHandle?.name) + ")" : "BAĞLI DEĞİL"}</b><br>`)
+      : PROGRAM ? `Çalışma şekli: <b>PROGRAM (Tabanca.exe)</b> · Klasör: <b>${esc(PROGRAM.klasor)}</b><br>`
       : `Çalışma şekli: <b>SUNUCU (PHP)</b> · Sunucu: <b>${serverOnline ? "BAĞLI" : "ULAŞILAMIYOR"}</b><br>`) +
     `Veri sürümü: <b>${db._rev}</b>${db.updatedAt ? " · Son kayıt: <b>" + esc(new Date(db.updatedAt).toLocaleString("tr-TR")) + "</b>" : ""}<br>` +
     `Toplam: <b>${machineCount()}</b> makine, <b>${brands().length}</b> marka şablonu` +
@@ -2112,7 +2160,7 @@ async function uploadImage(file, baseName) {
   const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
   for (;;) {
     const headers = { "Content-Type": "application/json" };
-    if (editKey) headers["X-Edit-Key"] = editKey;
+    Object.assign(headers, keyHeaders());
     let res, out;
     try { res = await fetch(API_URL + "?gorsel=1", { method: "POST", headers, body: JSON.stringify({ name: slug(baseName), data }) }); out = await res.json().catch(() => ({})); }
     catch (e) { alert("Sunucuya ulaşılamadı, görsel yüklenemedi."); return null; }
@@ -2480,6 +2528,7 @@ function unlock(pw) {
 async function lock(reason) {
   document.activeElement?.blur();
   if (dirty) await saveNow();
+  if (dirty && MODE === "file" && FOLDER_OFF && !autoBusy && await checkAutoReady()) await writeAll(true);   // son değişiklik otomatik kaydı beklemeden kilitlendiyse
   EDIT = false; editKey = null; nextKey = null;
   render(); toast(reason || "🔒 Kilitlendi");
 }
@@ -2889,12 +2938,7 @@ setInterval(async () => {
   if (dirty || saving || document.hidden) return;
   const a = document.activeElement;
   if (a && ["INPUT", "SELECT", "TEXTAREA"].includes(a.tagName)) return;   // düzenleme sırasında dokunma
-  try {
-    const server = await backendLoad(); serverOnline = true;
-    if ((parseInt(server._rev) || 0) !== db._rev && !dirty && !saving) {
-      db = normalize(server); saveLocal(); render(); toast("Başka bir kullanıcının değişiklikleri yüklendi.");
-    }
-  } catch (e) { if (serverOnline) { serverOnline = false; updateStatus(); } }
+  try { await reloadQuiet(); } catch (e) { if (serverOnline) { serverOnline = false; updateStatus(); } }
 }, 15000);
 
 if (MODE !== "file") $("connectBtn2").style.display = "none";

@@ -77,6 +77,7 @@ if (isset($stored['settings']['passHash']) && $stored['settings']['passHash'] !=
     $hash = (string)$stored['settings']['passHash'];
 }
 $key = isset($_SERVER['HTTP_X_EDIT_KEY']) ? $_SERVER['HTTP_X_EDIT_KEY'] : '';
+if (isset($_SERVER['HTTP_X_EDIT_KEY_ENC']) && $_SERVER['HTTP_X_EDIT_KEY_ENC'] === 'uri') $key = rawurldecode($key);   // Türkçe harfli şifre
 if (!hash_equals($hash, hash('sha256', $salt . $key))) {
     cevap(401, array('status' => 'error', 'message' => 'Şifre yanlış veya girilmedi.'));
 }
