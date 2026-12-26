@@ -46,10 +46,12 @@ async function windowsPencere() {
   bak("Pencere adres çubuğu olmadan (--app) açıldı", ps(`(Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like '*--app=http://127.0.0.1:${PORT}/*' } | Measure-Object).Count`) !== "0");
   bak("Yeniden açılınca aynı kapı", PORT === ilkKapi && await kapiBul() === ilkKapi, PORT);
   const k = await iste("POST", "/__kisayol");
-  const l = k.kod === 200 ? ps(`$k=(New-Object -ComObject WScript.Shell).CreateShortcut('${k.j.kisayol}'); $k.TargetPath + '|' + $k.IconLocation`) : JSON.stringify(k.j);
-  bak("Masaüstü kısayolu sunucudaki programı gösteriyor", k.kod === 200 && l.toLowerCase().startsWith(path.join(klasor, "Tabanca.exe").toLowerCase() + "|"), l);
+  const l = k.kod === 200 ? ps(`$k=(New-Object -ComObject Shell.Application).Namespace('${path.dirname(k.j.kisayol)}').ParseName('${path.basename(k.j.kisayol)}').GetLink; $s=''; $n=$k.GetIconLocation([ref]$s); $k.Path + '|' + $s + ',' + $n`) : JSON.stringify(k.j);
+  const hedef = path.join(klasor, "Tabanca.exe").toLowerCase(), adla = hedef.replace(/^\\\\[\d.]+\\/, "\\\\" + require("os").hostname().toLowerCase() + "\\");
+  bak("Masaüstü kısayolu sunucudaki programı (sunucunun adıyla) gösteriyor", k.kod === 200 && [hedef, adla].some(h => l.toLowerCase().startsWith(h + "|")), l);
+  console.log("      güvenlik bölgesi: IP ile " + ps(`[Security.Policy.Zone]::CreateFromUrl('${path.join(klasor, "Tabanca.exe")}').SecurityZone`) + ", kısayoldaki yolla " + ps(`[Security.Policy.Zone]::CreateFromUrl('${l.split("|")[0]}').SecurityZone`));
   bak("Exe simgesi (logo) içinde", ps(`Add-Type -AssemblyName System.Drawing; [Drawing.Icon]::ExtractAssociatedIcon('C:\\Windows\\explorer.exe').Width; $v=(Get-Item '${path.join(klasor, "Tabanca.exe")}').VersionInfo; $v.FileDescription`).includes("Tabanca"));
-  ps("Stop-Process -Name msedge -Force"); const t = Date.now();
+  ps("Get-Process msedge | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { $_.CloseMainWindow() } | Out-Null"); const t = Date.now();
   bak("Pencere kapatılınca program kapandı", await bekle(() => cikti, 45), Math.round((Date.now() - t) / 1000) + " sn");
 }
 
@@ -79,7 +81,7 @@ async function arayuz() {
 }
 
 (async () => {
-  const p = ac("--pencere-yok"); let bitti = null; p.on("exit", k => bitti = { k, t: Date.now() });
+  const p = ac("--pencere-yok", "--kapanma=3"); let bitti = null; p.on("exit", k => bitti = { k, t: Date.now() });
   for (let i = 0; i < 40 && !PORT; i++) { await sleep(300); PORT = await kapiBul(); }
   bak("Program açıldı, kapı " + PORT, !!PORT);
   if (!PORT) process.exit(1);
@@ -168,10 +170,11 @@ async function arayuz() {
   const p2 = ac("--pencere-yok"); const k2 = await Promise.race([new Promise(r => p2.on("exit", r)), sleep(10000).then(() => "kapanmadı")]);
   bak("İkinci kez açılınca açık olanı kullanıp çıkıyor", k2 === 0, k2);
 
-  // --- veri klasörü olmadan açılırsa
+  // --- kapanma
   bak("Program hâlâ açık (pencere açıkken kapanmıyor)", bitti === null);
-  t0 = Date.now(); canli.destroy();
-  for (let i = 0; i < 80 && !bitti; i++) await sleep(500);
+  canli.destroy(); await sleep(6000);
+  bak("Edge sayfayı uyutursa (bağlantı habersiz kesilirse) program açık kalıyor", bitti === null);
+  t0 = Date.now(); await iste("POST", "/__kapandi"); await bekle(() => bitti, 15);
   bak("Pencere kapanınca program da kapanıyor", !!bitti && bitti.k === 0, bitti ? Math.round((bitti.t - t0) / 1000) + " sn" : "açık kaldı");
   if (!bitti) p.kill();
 

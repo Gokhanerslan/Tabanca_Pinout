@@ -11,7 +11,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Ağ klasörünü hazırla
         shell: pwsh
         run: |
@@ -40,5 +40,6 @@ jobs:
           "::notice title=Deneme sonucu::$ozet"
           exit $kod
       - name: Windows'un kendi derleyicisiyle de derleniyor mu
+        if: always()
         shell: cmd
         run: program\derle.bat "%RUNNER_TEMP%\Tabanca.exe" && dir "%RUNNER_TEMP%\Tabanca.exe"

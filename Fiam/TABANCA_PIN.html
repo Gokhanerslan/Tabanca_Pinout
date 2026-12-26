@@ -271,7 +271,7 @@
   </div>
 
   <div class="unsaved-bar" id="programBar" style="display:none">
-    <div>⚠️ <b>Program kapalı.</b> Masaüstündeki <b>Tabanca</b> simgesine yeniden çift tıkla. Kaydedilmemiş değişikliğin varsa bu bilgisayarda duruyor; program açılınca kendiliğinden kaydedilir.</div>
+    <div id="programBarText"></div>
   </div>
 
   <div class="panel" id="fileBanner" style="display:none; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; border-color:rgba(245,158,11,.5);">
@@ -740,8 +740,9 @@ function programaBaglan() {
   document.body.classList.add("program");
   if (programBag) return;
   programBag = new EventSource("/__canli");
-  programBag.onopen = () => { if (!programKapali) return; programKapali = false; if (dirty) saveNow(); else reloadQuiet(); };
+  programBag.onopen = () => { if (!programKapali) return; programKapali = false; if (dirty) saveNow(); else reloadQuiet().catch(() => {}); };
   programBag.onerror = () => { if (programKapali) return; programKapali = true; serverOnline = false; updateStatus(); };
+  addEventListener("pagehide", () => navigator.sendBeacon("/__kapandi"));
 }
 async function reloadQuiet() {      // başka biri kaydettiyse güncel veriyi al
   const server = await backendLoad(); serverOnline = true;
@@ -1408,8 +1409,11 @@ function updateStatus() {
   const s = $("saveStatus");
   document.body.classList.toggle("edit", EDIT);
   $("lockBtn").textContent = EDIT ? "🔓 Kilitle" : "🔒 Düzenle";
-  const offText = MODE === "file" ? (dirHandle ? "Klasör izni bekleniyor" : "KLASÖR BAĞLI DEĞİL") : PROGRAM ? "PROGRAM KAPALI" : "SUNUCU YOK";
+  const offText = MODE === "file" ? (dirHandle ? "Klasör izni bekleniyor" : "KLASÖR BAĞLI DEĞİL") : PROGRAM && programKapali ? "PROGRAM KAPALI" : "SUNUCU YOK";
   $("programBar").style.display = PROGRAM && !serverOnline ? "flex" : "none";
+  $("programBarText").innerHTML = (programKapali ? "⚠️ <b>Program kapalı.</b> Masaüstündeki <b>Tabanca</b> simgesine yeniden çift tıkla."
+                                                 : "⚠️ <b>Sunucudaki klasöre ulaşılamıyor.</b> Ağ bağlantını kontrol et.") +
+    (dirty ? " Değişikliğin bu bilgisayarda duruyor; bağlantı gelince kendiliğinden kaydedilir." : "");
   if (saving) { s.className = "pill b-blue"; s.textContent = "⏳ Kaydediliyor…"; }
   else if (!EDIT && !dirty) { s.className = "pill b-gray"; s.textContent = "👀 Sadece bakma modu"; }
   else if (MODE === "file" && FOLDER_OFF && dirty) { s.className = "pill b-amber"; s.textContent = "✏️ Kaydedilmedi — 💾 Kaydet'e bas"; }

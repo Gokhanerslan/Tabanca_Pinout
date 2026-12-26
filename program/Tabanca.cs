@@ -50,14 +50,16 @@ namespace TabancaRehberi
         const string SURUM = "1.0";
         const string SAYFA = "TABANCA_PIN.html";
         const int PORT_BAS = 47000, PORT_ARALIK = 2000, PORT_DENE = 20;
-        const int KAPANMA_SN = 20;        // son pencere kapandıktan sonra bu kadar bekleyip kapan (sayfa yenilenmiş olabilir)
+        static int kapanmaSn = 20;        // son pencere kapandıktan sonra bu kadar bekleyip kapan (sayfa yenilenmiş olabilir)
         const int ACILMA_SN = 180;        // sayfa hiç açılmazsa bu kadar sonra kapan
+        const int HABERSIZ_SN = 4 * 3600; // bağlantı haber vermeden kesildiyse (Edge sayfayı uyutmuş olabilir) hemen kapanma
 
         static string kok;                // programın bulunduğu klasör
         static string kimlik;             // aynı klasör + aynı kullanıcı: program zaten açıksa tanımak için
         static int port;
         static Depo depo;
         static int acikPencere;           // açık sayfa penceresi sayısı
+        static int acilan, kapanan;       // toplam açılan / kapandığını bildiren pencere
         static int islemde;               // o anda cevaplanan istek sayısı
 
         [STAThread]
@@ -79,6 +81,7 @@ namespace TabancaRehberi
             {
                 if (a == "--pencere-yok") pencere = false;
                 else if (a.StartsWith("--klasor=")) klasor = a.Substring(9);
+                else if (a.StartsWith("--kapanma=")) kapanmaSn = int.Parse(a.Substring(10));
             }
             kok = Path.GetFullPath(klasor);
             if (!kok.EndsWith(Path.DirectorySeparatorChar.ToString())) kok += Path.DirectorySeparatorChar;
@@ -117,16 +120,15 @@ namespace TabancaRehberi
             if (pencere) TarayiciAc(port);
 
             // pencere kapanınca program da kapanır
-            int bosta = 0, onceki = Environment.TickCount; bool acildi = false;
+            int bosta = 0, onceki = Environment.TickCount;
             while (true)
             {
                 Thread.Sleep(500);
                 int simdi = Environment.TickCount, gecen = unchecked(simdi - onceki); onceki = simdi;
                 if (gecen > 10000 || gecen < 0) { bosta = 0; continue; }      // bilgisayar uykudan yeni uyandı
-                if (acikPencere > 0) { acildi = true; bosta = 0; continue; }
-                if (islemde > 0) { bosta = 0; continue; }
+                if (acikPencere > 0 || islemde > 0) { bosta = 0; continue; }
                 bosta += gecen;
-                if (bosta > (acildi ? KAPANMA_SN : ACILMA_SN) * 1000) break;
+                if (bosta > (acilan == 0 ? ACILMA_SN : kapanan >= acilan ? kapanmaSn : HABERSIZ_SN) * 1000) break;
             }
             dinleyici.Stop();
             depo.Excel.SonKez();
@@ -229,7 +231,7 @@ namespace TabancaRehberi
         // Sayfa açık olduğu sürece duran bağlantı: program, pencerenin kapandığını buradan anlar
         static void Canli(TcpClient c, NetworkStream ag)
         {
-            Interlocked.Increment(ref acikPencere);
+            Interlocked.Increment(ref acikPencere); Interlocked.Increment(ref acilan);
             try
             {
                 Yanit.Bas(ag, 200, "text/event-stream; charset=utf-8", -1);
@@ -258,6 +260,7 @@ namespace TabancaRehberi
             if (q.Metot != "GET" && q.Metot != "POST") throw new HttpHatasi(405, "Desteklenmeyen istek.");
 
             if (q.Yol == "/__kimlik") { Yanit.Metin(ag, 200, "text/plain; charset=utf-8", kimlik); return; }
+            if (q.Yol == "/__kapandi" && q.Metot == "POST") { Interlocked.Increment(ref kapanan); Yanit.Metin(ag, 200, "text/plain", ""); return; }
             if (q.Yol == "/__kisayol" && q.Metot == "POST")
             {
                 Nesne k = new Nesne(); k["status"] = "ok"; k["kisayol"] = Kisayol.Olustur(Assembly.GetExecutingAssembly().Location);
@@ -897,8 +900,30 @@ namespace TabancaRehberi
             void SetPath([MarshalAs(UnmanagedType.LPWStr)] string yol);
         }
 
+        // \\10.30.1.5\... → \\SUNUCUADI\...  Windows, IP adresiyle yazılan ağ yolunu "internet" sayar ve programı her açışta
+        // "Çalıştırmak istiyor musunuz?" diye sorabilir; aynı klasör sunucunun adıyla yazılınca sormaz. Ad bulunamazsa yol aynen kalır.
+        static string SunucuAdiyla(string yol)
+        {
+            Match m = Regex.Match(yol, @"^\\\\(\d{1,3}(?:\.\d{1,3}){3})(\\.+)$");
+            if (!m.Success) return yol;
+            string sonuc = yol;
+            Thread t = new Thread(delegate()
+            {
+                try
+                {
+                    string ad = Dns.GetHostEntry(IPAddress.Parse(m.Groups[1].Value)).HostName.Split('.')[0], yeni = @"\\" + ad + m.Groups[2].Value;
+                    if (Regex.IsMatch(ad, "^(?=.*[A-Za-z])[A-Za-z0-9-]+$") && File.Exists(yeni)) sonuc = yeni;
+                }
+                catch (SocketException) { }
+                catch (ArgumentException) { }
+            });
+            t.IsBackground = true; t.Start(); t.Join(6000);
+            return sonuc;
+        }
+
         public static string Olustur(string exe)
         {
+            exe = SunucuAdiyla(exe);
             string lnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Tabanca Bağlantı Rehberi.lnk");
             Exception hata = null;
             Thread t = new Thread(delegate()
