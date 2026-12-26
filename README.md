@@ -2,51 +2,20 @@
 
 Tabanca markalarının pin şablonlarını ve makinelerin kablo/adres bağlantılarını Excel yerine tek bir HTML sayfasından yönetmek için.
 
-## Kullanım 1 — Tabanca.exe (önerilen, Excel gibi)
+## Kullanım 1 — Ağ klasöründen (program kurmadan)
 
-`Fiam` klasöründeki dosyalar ağ paylaşımında (ör. `\\10.30.1.5\...\Tabanca`) yan yana durur:
+`TABANCA_PIN.html` ve `src` klasörü ağ paylaşımında yan yana durur. Masaüstüne HTML'in **kısayolu** konur
+(sağ tık → *Gönder → Masaüstü*). Sadece Edge ya da Chrome gerekir.
 
-```
-Tabanca.exe            ← düzenleyen bunu açar
-TABANCA_PIN.html       ← sadece bakanlar bunu da açabilir
-Tabanca_Listesi.xlsx   ← her kayıtta kendiliğinden yazılır
-src\                   ← veriler ve yedekler
-```
-
-1. `Tabanca.exe`'ye çift tıkla. Rehber kendi penceresinde açılır.
-2. **🔒 Düzenle** → şifre. Yaptığın her değişiklik 1–2 saniye içinde `src` klasörüne yazılır; klasör seçmek, izin vermek ya da
-   Kaydet'e basmak yoktur.
-3. Masaüstüne koymak için: **⚙️ Ayarlar → 📌 Masaüstü kısayolu**. Logo programın içindedir.
-
-Başka bilgisayarda da aynıdır: kısayolu açmak yeter, bir şey kurulmaz ve ayarlanmaz.
-
-**Programı ilk kez koyarken:** dosya internetten indiği için Windows engelleyebilir. `Tabanca.exe`'ye sağ tık → *Özellikler* →
-altta **Engellemeyi kaldır** → *Tamam* (bir kez).
-
-### Program ne yapar, ne yapmaz?
-
-- `TABANCA_PIN.html` sayfasını Edge penceresinde açar ve sayfanın yaptığı kayıtları yanındaki `src` klasörüne, kullanıcının kendi
-  Windows izniyle yazar. Tarayıcı bir sayfanın ağ klasörüne kendiliğinden yazmasına izin vermediği için gereklidir.
-- Sadece çalıştığı bilgisayardan erişilir (`127.0.0.1`), hiçbir yere bilgi göndermez, kurulmaz, yönetici izni istemez; pencere
-  kapanınca kapanır.
-- Kaynak kodu `program/Tabanca.cs`; `program/derle.bat` onu Windows'ta hazır gelen derleyiciyle derler. `program/test.js` denemeleri,
-  GitHub'da gerçek Windows'ta, ağ klasöründen ve Edge ile çalışır (`.github/workflows/windows-deneme.yml`).
-- Şirket dışarıdan program çalıştırmaya izin vermiyorsa program açılmaz; o zaman aşağıdaki yollardan biri kullanılır.
-
-### Excel listesi
-
-Her kayıttan sonra `Tabanca_Listesi.xlsx` yeniden yazılır: **Bağlantılar** (kablo renkleri boyalı), **Makineler**, **Köprüler**.
-Excel bakmak, süzmek ve yazdırmak içindir; değişiklik programda yapılır. Dosya birinin ekranında açıksa kapatılınca güncellenir.
-
-### HTML'i doğrudan açmak
-
-`TABANCA_PIN.html`'e çift tıklayan aynı veriyi görür; başkası kaydedince sayfa yenilemeden güncellenir (30 saniyede bir bakar).
-Buradan değişiklik yapılırsa **💾 Kaydet**'te `src` içindeki `veri.js` ve `tabanca_makine_veriler.json` dosyalarının bir kez seçilmesi,
-Edge her açıldığında da bir kez izin verilmesi gerekir.
+- **Bakanlar:** Kısayolu açar. Başkası kaydedince sayfa yenilemeden güncellenir (30 saniyede bir bakar).
+- **Düzenleyen:** **🔒 Düzenle** → şifre → **💾 Kaydet**'e bir kez basar. O bilgisayarda ilk seferse `src` içindeki `veri.js` ve
+  `tabanca_makine_veriler.json` dosyalarını seçer. Sonraki her değişiklik kendiliğinden kaydedilir ve kontrol edilir.
+  Tarayıcı, izni kapanınca unutur; yeniden açıldığında Kaydet'e yine bir kez basmak gerekir.
+- **Güncelleme alırken** sadece `TABANCA_PIN.html` değiştirilir. Repodaki `Fiam/src` örnek veridir; sunucudakinin üstüne kopyalanmaz.
 
 ## Kullanım 2 — Web sunucusunda
 
-Rehber bir web sunucusunda (IIS veya Apache + PHP) da çalışır; o zaman program da gerekmez. Kurulum adımları **[BILGI_ISLEM_KURULUM.md](BILGI_ISLEM_KURULUM.md)** dosyasında.
+Rehber bir web sunucusunda (IIS veya Apache + PHP) da çalışır; o zaman dosya seçmek ve Kaydet'e basmak gerekmez. Kurulum adımları **[BILGI_ISLEM_KURULUM.md](BILGI_ISLEM_KURULUM.md)** dosyasında.
 
 Sunucu hazır olunca `TABANCA_PIN.html` içindeki `const SUNUCU_ADRESI = "";` satırına adresi yaz
 (ör. `"http://10.30.1.5/tabanca/TABANCA_PIN.html"`): klasör seçme tamamen kapanır, ağ paylaşımındaki eski sayfa ve kısayollar
@@ -82,13 +51,9 @@ kendiliğinden sunucuya yönlenir.
 
 ## Kayıt güvenliği
 
-- **Yedekler:** `src/yedek/` klasöründe son 50 yedek tutulur. Program 10 dakikada en fazla bir yedek alır, makine ya da tabanca
-  sayısı azalıyorsa her zaman alır; web sunucusunda her kayıtta alınır. Ayrıca **6 ayda bir** `src/yedek/6aylik/` klasörüne
-  `donem_YYYY-AA-GG.json` adıyla **hiç silinmeyen kalıcı yedek** alınır. Son kalıcı yedeğin tarihi **⚙️ Ayarlar**'da görünür.
-- **Yarım dosya kalmaz:** Program önce geçici dosyaya yazar, sonra yer değiştirir ve okuyup kontrol eder.
-- **Aynı anda iki kişi** kaydederse ikincisine sorulur; veri sessizce ezilmez.
-- **Program kapanır ya da ağ koparsa** değişiklik o bilgisayarda bekler, bağlantı gelince kendiliğinden kaydedilir.
-- `veri.js` ile JSON dosyasından biri eski kalmışsa program en son kaydedileni açar.
+- **Yedekler:** Web sunucusunda her kayıtta `src/yedek/` klasörüne yedek alınır (son 50), ayrıca **6 ayda bir** `src/yedek/6aylik/`
+  klasörüne hiç silinmeyen yedek alınır. Ağ klasöründen kullanırken otomatik yedek yoktur: **⚙️ Ayarlar → ⬇️ Yedeği indir**.
+- Ağ klasöründe her kayıttan sonra `veri.js` yeniden okunup kontrol edilir; yanlış klasör seçildiyse sayfa uyarır.
 - HTML doğrudan açıldığında klasördeki veri gösterilir. Tarayıcıda daha yeni, kaydedilmiş bir kopya varsa silinmez;
   **⚙️ Ayarlar → ♻️ Geri getir** ile açılabilir.
 - "Kaydedilmemiş değişiklikler var" sorusunda İPTAL denirse değişiklikler silinmez; **⚙️ Ayarlar → ♻️ Geri getir** ile geri yüklenir.
@@ -151,7 +116,6 @@ Hepsi **Markalar & Şablonlar** sayfasından değiştirilebilir, pin eklenip sil
 | Dosya | Açıklama |
 |---|---|
 | `Fiam/TABANCA_PIN.html` | Uygulamanın kendisi |
-| `Fiam/Tabanca.exe` | Sayfayı açan ve değişiklikleri `src` klasörüne yazan program (kaynağı `program/Tabanca.cs`) |
 | `Fiam/logo.ico`, `Fiam/logo.svg` | Uygulama logosu |
 | `Fiam/src/tabanca_makine_veriler.json` | Asıl veri |
 | `Fiam/src/veri.js` | Verinin kopyası; sayfa çift tıklayınca bunu okur (otomatik güncellenir, elle düzenleme) |
