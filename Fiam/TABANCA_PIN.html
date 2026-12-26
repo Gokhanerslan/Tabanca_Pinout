@@ -2498,6 +2498,19 @@ function changePassword() {
   changed(); say("✅ Şifre değişti. Bundan sonra yeni şifreyi kullan.", true);
 }
 
+/* İzleyenler için canlı güncelleme: Excel gibi, başkası kaydedince sayfa yenilemeden yeni veri gelir (30 sn'de bir kontrol) */
+async function liveRefresh() {
+  if (MODE !== "file" || EDIT || dirty || document.hidden) return;
+  const d = await readServerVeri();
+  if (!d) return;
+  const newer = (parseInt(d._rev) || 0) !== (parseInt(db._rev) || 0) || (d.updatedAt || "") !== (db.updatedAt || "");
+  if (!newer || Date.parse(d.updatedAt || 0) < Date.parse(db.updatedAt || 0)) return;
+  db = normalize(d); dataSource = "klasördeki dosya (veri.js)"; saveLocal(); render();
+  toast("🔄 Yeni bilgiler geldi (" + new Date(d.updatedAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) + ").");
+}
+setInterval(() => liveRefresh().catch(() => {}), 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) liveRefresh().catch(() => {}); });
+
 ["click", "keydown", "touchstart"].forEach(ev => document.addEventListener(ev, () => lastActivity = Date.now(), true));
 setInterval(() => { if (EDIT && Date.now() - lastActivity > AUTO_LOCK_MIN * 60000) lock("🔒 Uzun süre işlem yapılmadığı için kilitlendi"); }, 30000);
 $("modal").addEventListener("click", e => { if (e.target.id === "modal") closeModal(true); });
